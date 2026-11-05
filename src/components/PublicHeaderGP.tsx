@@ -61,28 +61,28 @@ export default function PublicHeaderGP() {
           {/* Tous les métiers, y compris ceux que l'en-tête n'a pas la place
               d'afficher en toutes lettres sur un téléphone. */}
           <MenuServices />
-          <Button asChild variant="outline" size="sm" className="text-foreground">
+          <Button asChild variant="outline" size="sm" className="hidden text-foreground md:inline-flex">
             <Link to="/import/nouvelle-demande">
               <PackageSearch className="mr-1.5 h-4 w-4" />
               Import
             </Link>
           </Button>
-          <Button asChild variant="outline" size="sm" className="hidden text-foreground sm:inline-flex">
+          <Button asChild variant="outline" size="sm" className="hidden text-foreground md:inline-flex">
             <Link to="/export/nouvelle-demande">
               <Ship className="mr-1.5 h-4 w-4" />
               Export
             </Link>
           </Button>
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex">
             <Link to="/boutique">Boutique</Link>
           </Button>
-          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+          <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex">
             <Link to="/catalogue">
               <Building2 className="mr-1.5 h-4 w-4" />
               Espace Pro
             </Link>
           </Button>
-          <Button asChild variant="ghost" size="sm" className="relative">
+          <Button asChild variant="ghost" size="sm" className="relative max-sm:h-11 max-sm:px-3">
             <Link to="/boutique/panier">
               <ShoppingCart className="mr-1.5 h-4 w-4" />
               <span className="hidden sm:inline">Panier</span>
@@ -108,7 +108,7 @@ export default function PublicHeaderGP() {
             <Button
               variant="outline"
               size="sm"
-              className="text-foreground"
+              className="text-foreground max-sm:h-11 max-sm:px-3"
               onClick={() => navigate('/mon-compte')}
             >
               <User className="mr-1.5 h-4 w-4" />
@@ -116,7 +116,7 @@ export default function PublicHeaderGP() {
             </Button>
           )}
           {user ? (
-            <Button variant="outline" size="sm" className="text-foreground" onClick={handleSignOut}>
+            <Button variant="outline" size="sm" className="text-foreground max-sm:h-11 max-sm:px-3" onClick={handleSignOut}>
               <LogOut className="mr-1.5 h-4 w-4" />
               <span className="hidden sm:inline">Déconnexion</span>
             </Button>
@@ -124,7 +124,7 @@ export default function PublicHeaderGP() {
             <Button
               variant="outline"
               size="sm"
-              className="text-foreground"
+              className="text-foreground max-sm:h-11 max-sm:px-3"
               onClick={() => navigate('/boutique/compte')}
             >
               <User className="mr-1.5 h-4 w-4" />
@@ -135,17 +135,17 @@ export default function PublicHeaderGP() {
         </div>
 
         <form onSubmit={handleHeaderSearch} className="flex w-full min-w-0 xl:order-2 xl:flex-1">
-          <div className="flex w-full items-center rounded-md bg-background focus-within:ring-2 focus-within:ring-primary">
+          <div className="flex w-full items-stretch rounded-md bg-background focus-within:ring-2 focus-within:ring-primary">
             <input
               value={headerSearch}
               onChange={(e) => setHeaderSearch(e.target.value)}
               placeholder="Rechercher un produit, une marque..."
-              className="min-w-0 flex-1 rounded-l-md bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+              className="min-w-0 flex-1 rounded-l-md bg-transparent px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:py-2 sm:text-sm"
             />
             <button
               type="submit"
               aria-label="Rechercher"
-              className="flex h-full items-center rounded-r-md bg-primary px-3 py-2 text-primary-foreground hover:bg-primary-emphasis"
+              className="flex items-center self-stretch rounded-r-md bg-primary px-3.5 text-primary-foreground hover:bg-primary-emphasis"
             >
               <Search className="h-4 w-4" />
             </button>
@@ -163,7 +163,8 @@ export default function PublicHeaderGP() {
           <BoutonRetour className="-ml-2 text-xs text-background/80 hover:text-background" />
           <span className="flex items-center gap-1.5">
             <MapPin className="h-3.5 w-3.5 shrink-0" />
-            <span>Votre adresse de livraison : Côte d'Ivoire, partout dans le pays</span>
+            <span className="sm:hidden">Livraison : toute la Côte d’Ivoire</span>
+            <span className="hidden sm:inline">Votre adresse de livraison : Côte d'Ivoire, partout dans le pays</span>
           </span>
         </div>
       </div>
