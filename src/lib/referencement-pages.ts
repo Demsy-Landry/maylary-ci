@@ -104,6 +104,11 @@ export const PAGES: Record<string, MetaPage> = {
     description:
       "Préparez votre déclaration au modèle SYDAM World : en-tête, valeurs globales, lignes tarifaires et récapitulatif de liquidation, à partir des référentiels officiels.",
   },
+  "/declarant/codage": {
+    titre: "État de codage — du dossier d'importation à la liquidation",
+    description:
+      "Déposez facture, packing list et titre de transport : l'outil relève les articles, propose un classement tarifaire argumenté, vérifié au tarif officiel, et prépare l'état de codage. Chaque code reste à confirmer par le déclarant.",
+  },
   "/declarant/abonnement": {
     titre: "Formules d'abonnement au Déclarant",
     description:

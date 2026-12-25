@@ -207,6 +207,7 @@ const ECRANS = [
   ['/achats-groupes', 'Achats groupés'],
   ['/vendre', 'Devenir vendeur'],
   ['/declarant', 'Le Déclarant'],
+  ['/declarant/codage', 'État de codage'],
   ['/poids-taxable', 'Poids taxable'],
   ['/a-propos', 'À propos'],
   ['/conditions-generales', 'Conditions générales'],
