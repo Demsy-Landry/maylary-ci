@@ -525,7 +525,13 @@ function ResultCard({
   return (
     <Card className="overflow-hidden py-0">
       {article.photo ? (
-        <img src={article.photo} alt={article.nom} className="h-40 w-full object-cover" />
+        <img
+          src={article.photo}
+          alt={article.nom}
+          className="h-40 w-full object-cover"
+          loading="lazy"
+          decoding="async"
+        />
       ) : (
         <div className="flex h-40 w-full items-center justify-center bg-muted">
           <ImageOff className="h-6 w-6 text-muted-foreground" />

@@ -286,7 +286,13 @@ export default function CatalogueGrandPublic() {
                 >
                   <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-primary/10">
                     {c.image_url ? (
-                      <img src={c.image_url} alt="" className="h-full w-full object-cover" />
+                      <img
+                        src={c.image_url}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                        decoding="async"
+                      />
                     ) : (
                       <SectorIllustration sector={guessSector(c.nom)} className="h-full w-full p-1" />
                     )}
@@ -418,6 +424,12 @@ export function ProductCardGP({ produit }: { produit: Produit }) {
             alt={produit.nom}
             onError={() => setImgError(true)}
             className="h-full w-full object-contain"
+            /* Un rayon affiche quarante-huit cartes. Sans cela, quarante-huit
+             * photos partent en même temps et se disputent la ligne avec le
+             * reste de la page. Le navigateur charge quand même tout de suite
+             * celles qui sont déjà à l'écran. */
+            loading="lazy"
+            decoding="async"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-muted">

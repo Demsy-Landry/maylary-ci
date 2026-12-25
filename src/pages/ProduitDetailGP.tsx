@@ -239,7 +239,15 @@ export default function ProduitDetailGP() {
                             idx === activePhoto ? 'border-primary ring-1 ring-primary' : ''
                           }`}
                         >
-                          <img src={url} alt="" className="h-full w-full object-contain p-1" />
+                          {/* Vignette de galerie : la photo principale, elle,
+                              reste chargée immédiatement. */}
+                          <img
+                            src={url}
+                            alt=""
+                            className="h-full w-full object-contain p-1"
+                            loading="lazy"
+                            decoding="async"
+                          />
                         </button>
                       ))}
                     </div>

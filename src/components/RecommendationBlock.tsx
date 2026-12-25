@@ -15,6 +15,10 @@ function Thumb({ produit }: { produit: Produit }) {
           alt={produit.nom}
           onError={() => setImgError(true)}
           className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
+          /* Les recommandations sont toujours en bas de page : inutile de les
+           * télécharger avant que le visiteur y arrive. */
+          loading="lazy"
+          decoding="async"
         />
       ) : (
         <ImageOff className="h-5 w-5 text-muted-foreground" />
