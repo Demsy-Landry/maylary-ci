@@ -30,6 +30,7 @@ export const RUBRIQUES_FORMULAIRE: { titre: string; cases: { cle: string; libell
   {
     titre: 'Déclaration',
     cases: [
+      { cle: 'rfcv', libelle: 'N° RFCV' },
       { cle: 'bureau', libelle: 'Bureau' },
       { cle: 'procedure', libelle: 'Procédure' },
       { cle: 'repertoire', libelle: 'Répertoire' },

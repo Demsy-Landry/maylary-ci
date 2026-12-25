@@ -133,7 +133,7 @@ export function dessinerDeclaration(doc: jsPDF, d: DossierCodage | null) {
   cases(X33, 68.5, 33, fournisseur);
   texte('pays', 54.5, 76.6);
   cases(54.5, 77.5, 3, e.fournisseur_pays);
-  texte('adresse ou B.P.', X33, 76.6);
+  texte('pays, adresse ou B.P.', X33, 76.6);
   cases(X33, 77.5, 33, e.fournisseur_adresse || fournisseurAdresse);
   barre(85);
 
@@ -298,77 +298,88 @@ export function dessinerDeclaration(doc: jsPDF, d: DossierCodage | null) {
 }
 
 const COLONNES = [
-  { titre: 'COLIS', l: 14 },
-  { titre: 'TARIF', l: 36 },
-  { titre: 'ORIGINE', l: 17 },
-  { titre: 'POIDS BRUT', l: 23 },
-  { titre: 'POIDS NET', l: 23 },
-  { titre: 'FOB', l: 24 },
-  { titre: 'FRET', l: 23 },
-  { titre: 'ASSURANCE', l: 26 },
+  { titre: 'Colis', l: 14 },
+  { titre: 'TARIF', l: 50 },
+  { titre: 'Origine', l: 16 },
+  { titre: 'Brut', l: 17 },
+  { titre: 'Net', l: 16 },
+  { titre: 'FOB', l: 27 },
+  { titre: 'FRET', l: 19 },
+  { titre: 'ASSURANCE', l: 27 },
 ];
-const RANG = 11;
-const RANGS = Math.floor((BAS - HAUT) / RANG);
-/** En-tête et référence en haut, un rang vide et les totaux en bas. */
+/** « Poids » coiffe les deux colonnes Brut et Net. */
+const POIDS = { debut: 3, fin: 5 };
+const TETE = 13;
+const RANG = 9.7;
+const RANGS = 26;
+/** Le RFCV et les devises en haut, un rang vide et les totaux en bas. */
 const PAR_FEUILLE = RANGS - 4;
 
-/** Feuille 2 et suivantes : le tableau des articles, totaux au bas du dernier. */
+/** La somme, ou rien s'il manque une valeur : un total partiel tromperait. */
+const somme = (valeurs: (number | null)[]) =>
+  valeurs.length === 0 || valeurs.some((v) => v === null)
+    ? null
+    : Math.round(valeurs.reduce<number>((t, v) => t + (v ?? 0), 0) * 1000) / 1000;
+
+/**
+ * Feuille 2 et suivantes : le tableau des articles, totaux au bas du dernier.
+ * Il se remplit de ce qui est connu, avant même la liquidation.
+ */
 export function dessinerArticles(doc: jsPDF, d: DossierCodage | null, lignes: LigneCodage[]) {
   const { trait, ajuster } = crayon(doc);
-  const c = d?.liquidation?.conversion;
-  const frets = c ? repartir(c.fret_devise, lignes.map((l) => l.poids_brut ?? 0)) : [];
-  const assurances = d?.liquidation
-    ? repartir(d.liquidation.globaux.assurance_total_fcfa, lignes.map((l) => l.valeur_fob ?? 0))
-    : [];
-  const nets = lignes.every((l) => l.poids_net !== null) ? lignes.reduce((s, l) => s + (l.poids_net ?? 0), 0) : null;
+  const bruts = somme(lignes.map((l) => l.poids_brut));
+  const nets = somme(lignes.map((l) => l.poids_net));
+  const fobs = somme(lignes.map((l) => l.valeur_fob));
+  const part = (total: number | null | undefined, base: number | null, poids: (number | null)[]) =>
+    total !== null && total !== undefined && base ? repartir(total, poids.map((p) => p ?? 0)) : null;
+  const frets = part(d?.fret_total, bruts, lignes.map((l) => l.poids_brut));
+  const assurances = part(d?.assurance_total, fobs, lignes.map((l) => l.valeur_fob));
+  const ou = (n: number | null | undefined) => (n === null || n === undefined ? '' : decimal(n));
+  const bords = COLONNES.reduce<number[]>((x, c) => [...x, x[x.length - 1] + c.l], [G]);
+  const bas = HAUT + TETE + RANGS * RANG;
 
   const feuilles = Math.max(1, Math.ceil(lignes.length / PAR_FEUILLE));
   for (let f = 0; f < feuilles; f += 1) {
     if (f > 0) doc.addPage();
-    const rang = (n: number, valeurs: string[], taille = 11) => {
-      let x = G;
-      COLONNES.forEach((col, i) => {
-        if (valeurs[i]) ajuster(valeurs[i], x + 1, HAUT + n * RANG + 7.2, col.l - 2, taille, 'center');
-        x += col.l;
-      });
-    };
-    const bas = HAUT + RANGS * RANG;
-    for (let n = 0; n <= RANGS; n += 1) trait(G, HAUT + n * RANG, D, HAUT + n * RANG, n === 2 ? 0.5 : 0.2);
-    let x = G;
-    for (const col of COLONNES) {
-      trait(x, HAUT, x, bas);
-      x += col.l;
-    }
-    trait(x, HAUT, x, bas);
 
-    rang(0, COLONNES.map((col) => col.titre), 7.5);
+    // ---------- Quadrillage et titres ----------
+    trait(G, HAUT, D, HAUT, 0.3);
+    for (let n = 0; n <= RANGS; n += 1) trait(G, HAUT + TETE + n * RANG, D, HAUT + TETE + n * RANG, n === 0 ? 0.3 : 0.2);
+    bords.forEach((x, i) => {
+      // Le numéro de RFCV occupe les deux premières colonnes de son rang.
+      if (i === 1 && d) {
+        trait(x, HAUT, x, HAUT + TETE);
+        trait(x, HAUT + TETE + RANG, x, bas);
+      } else trait(x, i === POIDS.debut + 1 ? HAUT + TETE / 2 : HAUT, x, bas);
+    });
+    trait(bords[POIDS.debut], HAUT + TETE / 2, bords[POIDS.fin], HAUT + TETE / 2);
+    COLONNES.forEach((c, i) => {
+      const y = i >= POIDS.debut && i < POIDS.fin ? HAUT + TETE - 2 : HAUT + TETE / 2 + 1.3;
+      ajuster(c.titre, bords[i] + 1, y, c.l - 2, 9, 'center');
+    });
+    ajuster('Poids', bords[POIDS.debut], HAUT + TETE / 2 - 2, bords[POIDS.fin] - bords[POIDS.debut], 9, 'center');
     if (!d) continue;
-    // La référence déborde sur l'origine, comme sur la feuille remplie à la main.
-    if (d.nombre_colis !== null) {
-      ajuster(String(d.nombre_colis), G + 2.5, HAUT + RANG + 7, 9, 11, 'center');
-      doc.setLineWidth(0.4);
-      doc.circle(G + 7, HAUT + RANG + 5.6, 4.8);
-    }
-    ajuster(d.reference ?? '', G + 16, HAUT + RANG + 7.2, 34, 11);
-    rang(1, ['', '', '', '', '', d.devise, d.devise, 'XOF'], 9);
+
+    const rang = (n: number, valeurs: string[], taille = 10.5) =>
+      valeurs.forEach((v, i) => {
+        if (v) ajuster(v, bords[i] + 1, HAUT + TETE + n * RANG + 6.3, COLONNES[i].l - 2, taille, 'center');
+      });
+    const rfcv = d.entete.rfcv?.trim();
+    ajuster(
+      rfcv ? `RFCV n° ${rfcv}` : d.reference ? `Réf. ${d.reference}` : '',
+      G + 2, HAUT + TETE + 6.3, bords[POIDS.debut] - G - 4, 11,
+    );
+    rang(1, [d.nombre_colis === null ? '' : String(d.nombre_colis), '', '', 'kg', 'kg', d.devise, d.devise, 'XOF'], 9);
     lignes.slice(f * PAR_FEUILLE, (f + 1) * PAR_FEUILLE).forEach((l, i) => {
       const k = f * PAR_FEUILLE + i;
       rang(i + 2, [
-        `L${k + 1}`,
-        (l.hs_code ?? '').replace(/\D/g, ''),
-        l.origine ?? '',
-        decimal(l.poids_brut),
-        decimal(l.poids_net),
-        decimal(l.valeur_fob),
-        frets.length ? decimal(frets[k]) : '',
-        assurances.length ? decimal(assurances[k]) : '',
+        `L${k + 1}`, l.hs_code ?? '', l.origine ?? '', ou(l.poids_brut), ou(l.poids_net), ou(l.valeur_fob),
+        ou(frets?.[k]), ou(assurances?.[k]),
       ]);
     });
-    if (f === feuilles - 1 && c) {
-      const n = Math.max(2, lignes.length - f * PAR_FEUILLE + 3);
-      rang(n, [
-        '', 'TOTAUX', '', decimal(c.poids_lignes_kg), decimal(nets), decimal(c.fob_devise), decimal(c.fret_devise),
-        decimal(d.liquidation?.globaux.assurance_total_fcfa),
+    if (f === feuilles - 1 && lignes.length > 0) {
+      rang(lignes.length - f * PAR_FEUILLE + 3, [
+        '', 'TOTAUX', '', ou(bruts), ou(nets), ou(fobs), ou(d.fret_total), ou(d.assurance_total),
       ]);
     }
   }

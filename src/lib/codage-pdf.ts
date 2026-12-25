@@ -46,15 +46,15 @@ export function construireModeleVierge(): jsPDF {
   return doc;
 }
 
-/** `annexes` à faux : les seules feuilles du formulaire, pour l'impression. */
+/** `annexes` à faux : les seules feuilles du formulaire, même avant la liquidation. */
 export function construireFicheCodage(d: DossierCodage, lignes: LigneCodage[], regime: string, annexes = true): jsPDF {
   const liq = d.liquidation;
-  if (!liq) throw new Error('Liquidez le dossier avant d’imprimer la fiche.');
+  if (annexes && !liq) throw new Error('Calculez la liquidation avant de demander le PDF complet.');
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   dessinerDeclaration(doc, d);
   doc.addPage();
   dessinerArticles(doc, d, lignes);
-  if (!annexes) {
+  if (!annexes || !liq) {
     piedDePage(doc, d.statut !== 'valide');
     return doc;
   }

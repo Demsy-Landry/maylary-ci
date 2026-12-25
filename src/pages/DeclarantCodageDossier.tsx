@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import PublicHeaderGP from '@/components/PublicHeaderGP';
 import NavDeclarant from '@/components/NavDeclarant';
 import SiteFooter from '@/components/SiteFooter';
+import FeuillesCodage from '@/components/FeuillesCodage';
 import ChoixListe from '@/components/ChoixListe';
 import { LienDocumentPrive } from '@/components/FichiersPrives';
 import { Badge } from '@/components/ui/badge';
@@ -854,9 +855,6 @@ export default function DeclarantCodageDossier() {
                 </dl>
               </div>
               <div className="mt-5 flex flex-wrap items-center gap-3">
-                <Button variant="outline" onClick={imprimer} disabled={!!occupe}>
-                  <Printer className="mr-1.5 h-4 w-4" /> Imprimer l’état de codage
-                </Button>
                 <Button variant="outline" onClick={telecharger} disabled={!!occupe}>
                   <Download className="mr-1.5 h-4 w-4" /> PDF complet avec annexes
                 </Button>
@@ -876,6 +874,23 @@ export default function DeclarantCodageDossier() {
           )}
         </section>
       )}
+      {/* ---------- État de codage ---------- */}
+      {lignes.length > 0 && (
+        <section className="mt-8">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="flex-1 font-display text-lg font-bold">État de codage</h2>
+            <Button className="bouton-anime" onClick={imprimer} disabled={!!occupe}>
+              <Printer className="mr-1.5 h-4 w-4" /> Imprimer l’état de codage
+            </Button>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            À contrôler avant la déclaration.{' '}
+            {liq ? 'Ces feuilles s’impriment telles quelles.' : 'Calculez la liquidation pour remplir les notes : FOB, fret, assurance et CAF en FCFA.'}
+          </p>
+          <FeuillesCodage dossier={d} lignes={lignes} />
+        </section>
+      )}
+
       {recherche && (
         <RechercheTec
           ligne={recherche}
