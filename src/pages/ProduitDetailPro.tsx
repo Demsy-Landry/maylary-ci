@@ -27,6 +27,7 @@ import { toast } from 'sonner';
 import { ChevronLeft, ImageOff, Heart, ClipboardList, Minus, Plus } from 'lucide-react';
 import { useReferencement } from '@/hooks/useReferencement';
 import { referencementProduit } from '@/lib/referencement-produit';
+import { photo, LARGEUR } from '@/lib/photo';
 
 const STOCK_LABELS: Record<string, string> = {
   en_stock: 'En stock',
@@ -197,7 +198,7 @@ export default function ProduitDetailPro() {
               {produit.photos?.length > 0 && !brokenPhotos.has(produit.photos[activePhoto]) ? (
                 <>
                   <img
-                    src={produit.photos[activePhoto]}
+                    src={photo(produit.photos[activePhoto], LARGEUR.grande)}
                     alt={produit.nom}
                     onError={() =>
                       setBrokenPhotos((prev) => new Set(prev).add(produit.photos[activePhoto]))
@@ -217,7 +218,7 @@ export default function ProduitDetailPro() {
                           {/* Vignette de galerie : la photo principale, elle,
                               reste chargée immédiatement. */}
                           <img
-                            src={url}
+                            src={photo(url, LARGEUR.vignette)}
                             alt=""
                             className="h-full w-full object-contain p-1"
                             loading="lazy"
