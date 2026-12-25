@@ -16,11 +16,11 @@ export default function FeuillesCodage({ dossier, lignes }: { dossier: DossierCo
     // Une correction en entraîne souvent une autre : on attend qu'elles cessent.
     const attente = setTimeout(async () => {
       try {
-        const [{ construireFicheCodage }, { enImages }] = await Promise.all([
+        const [{ construireImpression }, { enImages }] = await Promise.all([
           import('@/lib/codage-pdf'),
           import('@/lib/pdf-en-images'),
         ]);
-        const pdf = construireFicheCodage(dossier, lignes, dossier.regime, false);
+        const pdf = construireImpression(dossier, lignes, new Set(['etat']));
         const images = await enImages(new File([pdf.output('blob')], 'etat-de-codage.pdf', { type: 'application/pdf' }));
         if (perime) return;
         setFeuilles(images.map((b) => URL.createObjectURL(b)));

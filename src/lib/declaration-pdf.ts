@@ -133,7 +133,13 @@ function enTete(doc: jsPDF, page: number, reference: string) {
   return 33.5;
 }
 
-function piedDePage(doc: jsPDF) {
+function piedDePage(doc: jsPDF, mention?: string) {
+  if (mention) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.6);
+    doc.setTextColor(...ENCRE);
+    doc.text(mention, LARGEUR / 2, HAUTEUR - 15.5, { align: 'center' });
+  }
   doc.setDrawColor(...GRIS);
   doc.setLineWidth(0.2);
   doc.line(MARGE, HAUTEUR - 14, LARGEUR - MARGE, HAUTEUR - 14);
@@ -169,6 +175,8 @@ export interface DonneesDocument {
    * document imprimait « Nature de la transaction : 1 — Maritime ».
    */
   libelles: Record<string, Record<string, string>>;
+  /** Une mention de plus, au pied de chaque page. */
+  mention?: string;
 }
 
 /**
@@ -179,16 +187,19 @@ export interface DonneesDocument {
  * n'aurait su que déclencher un téléchargement aurait obligé l'atelier à
  * recopier le dessin, et deux dessins finissent toujours par diverger.
  */
-export function construireDeclarationPdf(d: DonneesDocument): jsPDF {
+export function construireDeclarationPdf(
+  d: DonneesDocument,
+  // Fourni, il est déjà sur une page blanche : la déclaration s'y dessine.
+  doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }),
+): jsPDF {
   const { valeurs, lignes, liquidation, libelles } = d;
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
   let page = 1;
   let y = enTete(doc, page, valeurs.reference ?? '');
 
   const place = (hauteur: number) => {
     if (y + hauteur <= HAUTEUR - 18) return;
-    piedDePage(doc);
+    piedDePage(doc, d.mention);
     doc.addPage();
     page += 1;
     y = enTete(doc, page, valeurs.reference ?? '');
@@ -406,7 +417,7 @@ export function construireDeclarationPdf(d: DonneesDocument): jsPDF {
     doc.text(intitule, x + largeurSignature / 2, y + 4.5, { align: 'center' });
   });
 
-  piedDePage(doc);
+  piedDePage(doc, d.mention);
   return doc;
 }
 

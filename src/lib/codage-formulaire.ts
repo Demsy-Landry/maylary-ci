@@ -244,16 +244,9 @@ export function dessinerDeclaration(doc: jsPDF, d: DossierCodage | null) {
     trait(102, 217.5, 102, 237.5, 0.3);
     trait(100, 237.5, 102, 237.5, 0.3);
     trait(102, 227.5, 104, 227.5, 0.3);
-    ajuster(`CAF = ${chiffre(g.caf_total_fcfa)}`, 105.5, 229, 40, 11);
-    const droite = (y: number, titre: string, v: number, taille: number) => {
-      texte(titre, 150, y, taille, true);
-      ajuster(chiffre(v), 170, y, 26, taille, 'right');
-    };
-    droite(222, 'RPI', liq.totaux_taxes.RPI ?? 0, 8.5);
-    droite(229, 'TS', liq.totaux_taxes.TS ?? 0, 8.5);
-    droite(236, 'TOTAL', liq.total_a_payer_fcfa, 9.5);
+    ajuster(`CAF = ${chiffre(g.caf_total_fcfa)} XOF`, 108, 229, 70, 11);
     ecrire(6, false, GRIS);
-    doc.text(`Taux : 1 ${c.devise} = ${String(c.taux).replace('.', ',')} XOF. Total : droits et taxes, RPI et TS compris.`, 16, 243.5);
+    doc.text(`Taux : 1 ${c.devise} = ${String(c.taux).replace('.', ',')} XOF`, 16, 243.5);
   }
   barre(247);
 

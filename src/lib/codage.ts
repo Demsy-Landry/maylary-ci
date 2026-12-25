@@ -18,13 +18,6 @@ export const MENTION_CODAGE =
 export type Confiance = 'haute' | 'moyenne' | 'basse';
 export type TypeDocument = 'facture' | 'packing_list' | 'transport' | 'autre' | 'fiche';
 
-export const TYPES_DOCUMENT: { code: TypeDocument; libelle: string }[] = [
-  { code: 'facture', libelle: 'Facture commerciale' },
-  { code: 'packing_list', libelle: 'Packing list' },
-  { code: 'transport', libelle: 'LTA / BL' },
-  { code: 'autre', libelle: 'Autre pièce' },
-];
-
 /** Les cases du formulaire qui n'entrent dans aucun calcul, dans son ordre. */
 export const RUBRIQUES_FORMULAIRE: { titre: string; cases: { cle: string; libelle: string }[] }[] = [
   {
@@ -222,6 +215,25 @@ export function lireNombre(saisie: string): number | null | undefined {
         : s.replace(/,/g, '')
       : s.replace(',', '.');
   return /^\d+(\.\d+)?$/.test(net) ? Number(net) : undefined;
+}
+
+/** Ce que le déclarant peut imprimer, dans l'ordre d'impression. */
+export const DOCUMENTS_IMPRIMABLES = [
+  { code: 'etat', titre: 'État de codage', aide: 'Les feuilles à déposer pour la saisie au SYDAM.' },
+  { code: 'declaration', titre: 'Déclaration en détail', aide: 'Tout ce qu’il y a à payer, article par article.' },
+  { code: 'droits', titre: 'Droits et taxes', aide: 'Le calcul résumé dans un tableau.' },
+  { code: 'justifications', titre: 'Justification des codes', aide: 'Pourquoi chaque code SH a été retenu.' },
+] as const;
+export type DocumentImprimable = (typeof DOCUMENTS_IMPRIMABLES)[number]['code'];
+
+/** Ce qui empêche encore le calcul des droits. Les articles y sont par numéro. */
+export function manquesAuCalcul(d: DossierCodage, lignes: LigneCodage[]) {
+  const numeros = (f: (l: LigneCodage) => boolean) => lignes.flatMap((l, i) => (f(l) ? [i + 1] : []));
+  return {
+    champs: (['taux_change', 'fret_total', 'assurance_total'] as const).filter((c) => d[c] === null),
+    codes: numeros((l) => !l.code_en_base),
+    valeurs: numeros((l) => l.valeur_fob === null || !l.poids_brut),
+  };
 }
 
 /** Ordre de la fiche — le même que celui de la liquidation en base. */

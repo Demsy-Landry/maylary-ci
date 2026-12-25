@@ -18,14 +18,14 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/hooks/useAuth';
-import { useReferentiels } from '@/hooks/useReferentiels';
+import { libellesPourDocument, useReferentiels } from '@/hooks/useReferentiels';
 import { useReferencement } from '@/hooks/useReferencement';
 import { taxesOrdonnees } from '@/lib/declaration';
 import { TEC_TABLE, supabase, type PositionTec } from '@/lib/supabase';
 import {
-  CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, MENTION_CODAGE,
-  RUBRIQUES_FORMULAIRE, TYPES_DOCUMENT, appelerCodage, codeCorrige, lireNombre, urgence,
-  type DocumentCodage, type DossierCodage, type LigneCodage, type TypeDocument,
+  CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, DOCUMENTS_IMPRIMABLES, MENTION_CODAGE,
+  RUBRIQUES_FORMULAIRE, appelerCodage, codeCorrige, lireNombre, manquesAuCalcul, urgence,
+  type DocumentCodage, type DocumentImprimable, type DossierCodage, type LigneCodage,
 } from '@/lib/codage';
 
 const fcfa = (n: number) => Math.round(n).toLocaleString('fr-FR');
@@ -160,6 +160,12 @@ function RechercheTec({ ligne, onChoisir, onFermer }: { ligne: LigneCodage; onCh
   );
 }
 
+const TITRES_MANQUES = {
+  taux_change: (devise: string) => `Taux douanier : 1 ${devise} en XOF`,
+  fret_total: (devise: string) => `Fret total (${devise})`,
+  assurance_total: () => 'Assurance totale (XOF)',
+};
+
 export default function DeclarantCodageDossier() {
   const { id = '' } = useParams();
   const { user, loading } = useAuth();
@@ -171,7 +177,9 @@ export default function DeclarantCodageDossier() {
   const [introuvable, setIntrouvable] = useState(false);
   const [lignes, setLignes] = useState<LigneCodage[]>([]);
   const [docs, setDocs] = useState<DocumentCodage[]>([]);
-  const [typeDepot, setTypeDepot] = useState<TypeDocument>('facture');
+  const [choix, setChoix] = useState<Set<DocumentImprimable>>(new Set(['etat']));
+  const [refus, setRefus] = useState<{ pour: string; message: string } | null>(null);
+  const [survol, setSurvol] = useState(false);
   const [occupe, setOccupe] = useState<string | null>(null);
   const [enClassement, setEnClassement] = useState<Set<string>>(new Set());
   const [echecs, setEchecs] = useState<Record<string, string>>({});
@@ -221,6 +229,40 @@ export default function DeclarantCodageDossier() {
 
   const lecture = d?.statut === 'valide';
 
+  /**
+   * Le calcul suit les données, sans bouton : dès que rien ne manque, et de
+   * nouveau après chaque correction. Un refus de la base ne se retente que si
+   * une donnée change ou si on le demande.
+   */
+  const manques = useMemo(() => (d ? manquesAuCalcul(d, lignes) : null), [d, lignes]);
+  const complet = !!manques && lignes.length > 0 && !manques.champs.length && !manques.codes.length && !manques.valeurs.length;
+  const donnees = useMemo(
+    () => JSON.stringify([
+      d?.devise, d?.taux_change, d?.fret_total, d?.assurance_total, d?.regime, d?.poids_brut_total,
+      lignes.map((l) => [l.id, l.numero_ligne, l.hs_code, l.valeur_fob, l.poids_brut]),
+    ]),
+    [d, lignes],
+  );
+  const aCalculer = complet && !lecture && !d?.liquidation && !occupe && refus?.pour !== donnees;
+  useEffect(() => {
+    if (!aCalculer) return;
+    let perime = false;
+    const t = setTimeout(async () => {
+      const { error } = await supabase.rpc('app_e08c374bc4_codage_liquider', { p_dossier: id });
+      const { data } = error
+        ? { data: null }
+        : await supabase.from(CODAGE_DOSSIERS).select('liquidation, caf_total, total_general').eq('id', id).single();
+      // Une donnée a changé entre-temps : ce résultat n'est plus le bon.
+      if (perime) return;
+      if (data?.liquidation) setD((x) => x && { ...x, ...(data as Pick<DossierCodage, 'liquidation' | 'caf_total' | 'total_general'>) });
+      else setRefus({ pour: donnees, message: error?.message || 'Le calcul n’a pas abouti.' });
+    }, 400);
+    return () => {
+      perime = true;
+      clearTimeout(t);
+    };
+  }, [aCalculer, donnees, id]);
+
   const enregistrerDossier = async (champs: Partial<DossierCodage>) => {
     const { data, error } = await supabase.from(CODAGE_DOSSIERS).update(champs).eq('id', id).select('*').single();
     if (error) {
@@ -262,10 +304,12 @@ export default function DeclarantCodageDossier() {
   };
 
   // ---------- Pièces ----------
+  /** Déposer suffit : la lecture, le classement et le calcul s'enchaînent. */
   const deposer = async (liste: FileList | null) => {
-    if (!liste?.length || !moi) return;
+    if (!liste?.length || !moi || occupe) return;
     const { PAGES_MAX, enImages } = await import('@/lib/pdf-en-images').catch(() => ({ PAGES_MAX: 0, enImages: null }));
     if (!enImages) return void toast.error('Le lecteur de documents n’a pas pu se charger. Rechargez la page.');
+    let recus = 0;
     for (const f of Array.from(liste)) {
       setOccupe(`Dépôt de ${f.name}…`);
       const deposes: string[] = [];
@@ -286,8 +330,9 @@ export default function DeclarantCodageDossier() {
         for (const [i, image] of images.entries()) pages.push(await envoyer(`${racine}/page-${i + 1}.jpg`, image, 'image/jpeg'));
         const { error } = await supabase
           .from(CODAGE_DOCUMENTS)
-          .insert({ dossier_id: id, nom_fichier: f.name, storage_path: source, pages, type_document: typeDepot });
+          .insert({ dossier_id: id, nom_fichier: f.name, storage_path: source, pages, type_document: 'autre' });
         if (error) throw new Error(`« ${f.name} » n’a pas pu être rattaché au dossier.`);
+        recus += 1;
       } catch (e) {
         if (deposes.length) await supabase.storage.from(CODAGE_BUCKET).remove(deposes);
         toast.error((e as Error).message || `« ${f.name} » n’a pas pu être lu (${PAGES_MAX} pages au plus).`);
@@ -296,6 +341,8 @@ export default function DeclarantCodageDossier() {
     setOccupe(null);
     if (fichiers.current) fichiers.current.value = '';
     await charger();
+    // Une pièce refusée fausserait la lecture : on laisse la redéposer d'abord.
+    if (recus === liste.length || (recus > 0 && window.confirm('Un fichier n’a pas pu être déposé. Lire le dossier sans lui ?'))) await traiter();
   };
 
   const retirer = async (doc: DocumentCodage) => {
@@ -307,11 +354,11 @@ export default function DeclarantCodageDossier() {
   };
 
   // ---------- Lecture et classement ----------
-  const classer = async (aClasser: LigneCodage[]) => {
+  const classer = async (aClasser: LigneCodage[], tout = false) => {
     const file = [...aClasser];
     let faits = 0;
     setEchecs((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !file.some((l) => l.id === k))));
-    const suivre = () => setOccupe(`Classement : ${faits} article(s) sur ${aClasser.length}…`);
+    const suivre = () => setOccupe(`${tout ? 'Étape 2 sur 2. ' : ''}Classement : ${faits} article(s) sur ${aClasser.length}…`);
     suivre();
     const ouvrier = async () => {
       for (let l = file.shift(); l; l = file.shift()) {
@@ -339,8 +386,8 @@ export default function DeclarantCodageDossier() {
   };
 
   const traiter = async () => {
-    if (lignes.length && !window.confirm('Relire les documents remplace toutes les lignes actuelles, y compris vos corrections. Continuer ?')) return;
-    setOccupe('Lecture et recoupement des documents… une à deux minutes.');
+    if (lignes.length && !window.confirm('Relire tous les documents ? Les articles actuels seront remplacés, y compris vos corrections.')) return;
+    setOccupe('Étape 1 sur 2. Lecture des documents… une à deux minutes.');
     try {
       await appelerCodage({ action: 'extraire', dossier_id: id });
     } catch (e) {
@@ -351,7 +398,7 @@ export default function DeclarantCodageDossier() {
     }
     const apres = await charger();
     if (!apres?.lignes.length) return setOccupe(null);
-    await classer(apres.lignes);
+    await classer(apres.lignes, true);
   };
 
   const ajouter = async () => {
@@ -373,28 +420,18 @@ export default function DeclarantCodageDossier() {
   };
 
   // ---------- Liquidation, validation, fiche ----------
-  const appelerBase = async (nom: 'liquider' | 'valider', attente: string) => {
-    setOccupe(attente);
-    const { error } = await supabase.rpc(`app_e08c374bc4_codage_${nom}`, { p_dossier: id });
-    if (error) toast.error(error.message);
-    const apres = await charger();
-    setOccupe(null);
-    return error ? null : apres;
-  };
-
-  const construire = async (dossier: DossierCodage, articles: LigneCodage[], annexes = true) => {
-    const { construireFicheCodage, nomFicheCodage } = await import('@/lib/codage-pdf');
-    const regime = dossier.liquidation?.regime;
+  const construire = async (dossier: DossierCodage, articles: LigneCodage[], documents: ReadonlySet<DocumentImprimable>) => {
+    const { construireImpression, nomImpression } = await import('@/lib/codage-pdf');
     return {
-      pdf: construireFicheCodage(dossier, articles, regime ? `${regime.code} — ${regime.libelle}` : dossier.regime, annexes),
-      nom: nomFicheCodage(dossier.reference),
+      pdf: construireImpression(dossier, articles, documents, libellesPourDocument(ref)),
+      nom: nomImpression(dossier.reference, documents),
     };
   };
 
   const telecharger = async () => {
     if (!d) return;
     try {
-      const { pdf, nom } = await construire(d, lignes);
+      const { pdf, nom } = await construire(d, lignes, aImprimer);
       pdf.save(nom);
     } catch (e) {
       toast.error((e as Error).message);
@@ -406,7 +443,7 @@ export default function DeclarantCodageDossier() {
     const onglet = window.open('', '_blank');
     try {
       const { envoyerImpression } = await import('@/lib/codage-pdf');
-      const { pdf, nom } = await construire(d, lignes, false);
+      const { pdf, nom } = await construire(d, lignes, aImprimer);
       envoyerImpression(onglet, pdf, nom);
     } catch (e) {
       onglet?.close();
@@ -416,7 +453,7 @@ export default function DeclarantCodageDossier() {
 
   const archiverFiche = async (dossier: DossierCodage, articles: LigneCodage[]) => {
     try {
-      const { pdf, nom } = await construire(dossier, articles);
+      const { pdf, nom } = await construire(dossier, articles, new Set(['etat', 'droits', 'justifications']));
       const chemin = `${moi}/${id}/${crypto.randomUUID()}/fiche.pdf`;
       const envoi = await supabase.storage.from(CODAGE_BUCKET).upload(chemin, pdf.output('blob'), { contentType: 'application/pdf' });
       if (envoi.error) throw envoi.error;
@@ -432,7 +469,11 @@ export default function DeclarantCodageDossier() {
 
   const valider = async () => {
     if (!window.confirm('Valider fige le dossier : il ne se modifiera plus. Vous confirmez avoir contrôlé chaque code ?')) return;
-    const apres = await appelerBase('valider', 'Validation…');
+    setOccupe('Validation…');
+    const { error } = await supabase.rpc('app_e08c374bc4_codage_valider', { p_dossier: id });
+    const apres = await charger();
+    setOccupe(null);
+    if (error) return void toast.error(error.message);
     if (!apres) return;
     toast.success('Dossier validé.');
     await archiverFiche(apres.dossier, apres.lignes);
@@ -486,6 +527,8 @@ export default function DeclarantCodageDossier() {
   const liq = d.liquidation;
   const sources = docs.filter((x) => x.type_document !== 'fiche');
   const fige = lecture || !!occupe;
+  const aImprimer = new Set(DOCUMENTS_IMPRIMABLES.map((x) => x.code).filter((c) => choix.has(c) && (c === 'etat' || !!liq)));
+  const toutCoche = DOCUMENTS_IMPRIMABLES.every((x) => choix.has(x.code));
 
   const champDossier = (cle: keyof DossierCodage, titre: string, numerique = false, className?: string) => (
     <Etiquette titre={titre} className={className}>
@@ -533,27 +576,27 @@ export default function DeclarantCodageDossier() {
       <section className="mt-8">
         <h2 className="font-display text-lg font-bold">Documents</h2>
         {!lecture && (
-          <div className="mt-3 flex flex-wrap items-end gap-3">
-            <Etiquette titre="Nature du document">
-              <select
-                aria-label="Nature du document"
-                value={typeDepot}
-                onChange={(e) => setTypeDepot(e.target.value as TypeDocument)}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
-              >
-                {TYPES_DOCUMENT.map((t) => <option key={t.code} value={t.code}>{t.libelle}</option>)}
-              </select>
-            </Etiquette>
+          <div
+            onDragOver={(e) => { e.preventDefault(); setSurvol(true); }}
+            onDragLeave={() => setSurvol(false)}
+            onDrop={(e) => { e.preventDefault(); setSurvol(false); void deposer(e.dataTransfer.files); }}
+            className={`mt-3 rounded-xl border-2 border-dashed p-6 text-center ${survol ? 'border-primary bg-muted' : ''}`}
+          >
+            <p className="text-sm">Déposez ensemble la facture, la packing list et la LTA ou le BL : tout le dossier est traité à la suite.</p>
             <input ref={fichiers} type="file" multiple accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={(e) => deposer(e.target.files)} data-testid="fichiers" />
-            <Button variant="outline" onClick={() => fichiers.current?.click()} disabled={!!occupe}>
-              <Upload className="mr-1.5 h-4 w-4" /> Déposer des fichiers
-            </Button>
-            <Button className="bouton-anime" onClick={traiter} disabled={!!occupe || sources.length === 0}>
-              <Sparkles className="mr-1.5 h-4 w-4" /> {lignes.length ? 'Relire et reclasser' : 'Lire et classer'}
-            </Button>
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <Button className="bouton-anime" onClick={() => fichiers.current?.click()} disabled={!!occupe}>
+                <Upload className="mr-1.5 h-4 w-4" /> Déposer des fichiers
+              </Button>
+              {sources.length > 0 && (
+                <Button variant="outline" onClick={traiter} disabled={!!occupe}>
+                  <Sparkles className="mr-1.5 h-4 w-4" /> {lignes.length ? 'Relire le dossier' : 'Relancer la lecture'}
+                </Button>
+              )}
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">PDF, JPEG ou PNG, 20 Mo et 15 pages par fichier.</p>
           </div>
         )}
-        {!lecture && <p className="mt-2 text-xs text-muted-foreground">PDF, JPEG ou PNG, 20 Mo et 15 pages par fichier.</p>}
         {docs.length > 0 && (
           <ul className="mt-3 divide-y rounded-lg border bg-card">
             {docs.map((x) => (
@@ -563,8 +606,7 @@ export default function DeclarantCodageDossier() {
                   {x.nom_fichier}
                 </LienDocumentPrive>
                 <span className="shrink-0 text-xs text-muted-foreground">
-                  {x.type_document === 'fiche' ? 'Fiche archivée' : TYPES_DOCUMENT.find((t) => t.code === x.type_document)?.libelle}
-                  {x.pages.length > 0 && ` · ${x.pages.length} p.`}
+                  {x.type_document === 'fiche' ? 'Fiche archivée' : `${x.pages.length} p.`}
                 </span>
                 {!lecture && (
                   <Button size="sm" variant="ghost" onClick={() => retirer(x)} disabled={!!occupe} aria-label={`Retirer ${x.nom_fichier}`}>
@@ -582,6 +624,76 @@ export default function DeclarantCodageDossier() {
           </div>
         )}
       </section>
+
+      {/* ---------- Impression ---------- */}
+      {lignes.length > 0 && !occupe && (
+        <section className="mt-8 rounded-xl border bg-card p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 className="font-display text-lg font-bold">Que voulez-vous imprimer ?</h2>
+            {liq && <p className="text-sm">À payer : <strong className="text-lg tabular-nums">{fcfa(liq.total_a_payer_fcfa)} XOF</strong></p>}
+          </div>
+          {!liq && !lecture && (
+            <div role="status" className="mt-3 rounded-lg border border-amber-500 bg-amber-500/10 p-3 text-sm">
+              {aCalculer ? 'Calcul des droits en cours…' : complet ? (
+                <>
+                  <p>{refus?.message}</p>
+                  <Button size="sm" variant="outline" className="mt-2" onClick={() => setRefus(null)}>Recalculer</Button>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold">Pour calculer les droits, il manque :</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">
+                    {manques!.codes.length > 0 && <li>un code SH du tarif : article(s) {manques!.codes.join(', ')}</li>}
+                    {manques!.valeurs.length > 0 && <li>la valeur FOB ou le poids brut : article(s) {manques!.valeurs.join(', ')}</li>}
+                    {manques!.champs.length > 0 && <li>ce que les documents n’indiquent pas (mettez 0 si c’est nul) :</li>}
+                  </ul>
+                  {manques!.champs.length > 0 && (
+                    <div className="mt-3 grid gap-3 sm:grid-cols-3" data-testid="manques">
+                      {manques!.champs.map((c) => <div key={c}>{champDossier(c, TITRES_MANQUES[c](d.devise), true)}</div>)}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          <fieldset className="mt-4 grid gap-2 sm:grid-cols-2">
+            <legend className="sr-only">Documents à imprimer</legend>
+            {DOCUMENTS_IMPRIMABLES.map((x) => {
+              const ferme = x.code !== 'etat' && !liq;
+              return (
+                <label key={x.code} className={`flex gap-3 rounded-lg border p-3 text-sm ${ferme ? 'opacity-60' : 'cursor-pointer hover:bg-muted'}`}>
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4"
+                    disabled={ferme}
+                    checked={aImprimer.has(x.code)}
+                    onChange={() => setChoix((c) => {
+                      const suite = new Set(c);
+                      if (!suite.delete(x.code)) suite.add(x.code);
+                      return suite;
+                    })}
+                  />
+                  <span><span className="block font-semibold">{x.titre}</span><span className="text-muted-foreground">{x.aide}</span></span>
+                </label>
+              );
+            })}
+          </fieldset>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Button className="bouton-anime" onClick={imprimer} disabled={aImprimer.size === 0}>
+              <Printer className="mr-1.5 h-4 w-4" /> Imprimer
+            </Button>
+            <Button variant="outline" onClick={telecharger} disabled={aImprimer.size === 0}>
+              <Download className="mr-1.5 h-4 w-4" /> Télécharger le PDF
+            </Button>
+            {liq && (
+              <Button variant="ghost" onClick={() => setChoix(new Set(toutCoche ? [] : DOCUMENTS_IMPRIMABLES.map((x) => x.code)))}>
+                {toutCoche ? 'Tout décocher' : 'Tout cocher'}
+              </Button>
+            )}
+          </div>
+          {!lecture && <p className="mt-3 text-xs text-muted-foreground">« BROUILLON » s’imprime en bas de page tant que le dossier n’est pas validé.</p>}
+        </section>
+      )}
 
       {/* ---------- En-tête ---------- */}
       <section className="mt-8">
@@ -667,7 +779,7 @@ export default function DeclarantCodageDossier() {
         )}
         {lignes.length === 0 ? (
           <p className="mt-3 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-            Déposez vos documents puis lancez la lecture, ou ajoutez les articles à la main.
+            Déposez vos documents, ou ajoutez les articles à la main.
           </p>
         ) : (
           <ul className="mt-4 space-y-3">
@@ -797,20 +909,24 @@ export default function DeclarantCodageDossier() {
         )}
       </section>
 
+      {/* ---------- État de codage ---------- */}
+      {lignes.length > 0 && (
+        <section className="mt-8">
+          <h2 className="font-display text-lg font-bold">État de codage</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Ces feuilles s’impriment telles quelles.{!liq && ' Les notes en FCFA se rempliront avec le calcul des droits.'}
+          </p>
+          <FeuillesCodage dossier={d} lignes={lignes} />
+        </section>
+      )}
+
       {/* ---------- Liquidation ---------- */}
       {lignes.length > 0 && (
         <section className="mt-8">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="flex-1 font-display text-lg font-bold">Liquidation</h2>
-            {!lecture && !liq && (
-              <Button className="bouton-anime" disabled={!!occupe} onClick={() => appelerBase('liquider', 'Calcul de la liquidation…')}>
-                Calculer la liquidation
-              </Button>
-            )}
-          </div>
+          <h2 className="font-display text-lg font-bold">Liquidation</h2>
           {!liq ? (
             <p className="mt-2 text-sm text-muted-foreground">
-              Fret réparti au poids brut, assurance répartie à la valeur FOB, droits au taux du tarif. Toute correction d’un article impose de recalculer.
+              Fret réparti au poids brut, assurance répartie à la valeur FOB, droits au taux du tarif. Le calcul se fait seul dès que rien ne manque, et se refait après chaque correction.
             </p>
           ) : (
             <>
@@ -855,9 +971,6 @@ export default function DeclarantCodageDossier() {
                 </dl>
               </div>
               <div className="mt-5 flex flex-wrap items-center gap-3">
-                <Button variant="outline" onClick={telecharger} disabled={!!occupe}>
-                  <Download className="mr-1.5 h-4 w-4" /> PDF complet avec annexes
-                </Button>
                 {!lecture && (
                   <Button onClick={valider} disabled={!!occupe || aConfirmer > 0}>
                     <Check className="mr-1.5 h-4 w-4" /> Valider le dossier
@@ -874,23 +987,6 @@ export default function DeclarantCodageDossier() {
           )}
         </section>
       )}
-      {/* ---------- État de codage ---------- */}
-      {lignes.length > 0 && (
-        <section className="mt-8">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="flex-1 font-display text-lg font-bold">État de codage</h2>
-            <Button className="bouton-anime" onClick={imprimer} disabled={!!occupe}>
-              <Printer className="mr-1.5 h-4 w-4" /> Imprimer l’état de codage
-            </Button>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            À contrôler avant la déclaration.{' '}
-            {liq ? 'Ces feuilles s’impriment telles quelles.' : 'Calculez la liquidation pour remplir les notes : FOB, fret, assurance et CAF en FCFA.'}
-          </p>
-          <FeuillesCodage dossier={d} lignes={lignes} />
-        </section>
-      )}
-
       {recherche && (
         <RechercheTec
           ligne={recherche}
