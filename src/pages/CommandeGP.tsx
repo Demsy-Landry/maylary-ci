@@ -374,7 +374,7 @@ export default function CommandeGP() {
      * UNE COMMANDE QUI PART PAR LA MER N'EST PAS PAYABLE TOUT DE SUITE.
      *
      * Le fret de groupage ne se cote pas chez le transporteur express : il se
-     * demande au transitaire, au cas par cas. La base l'a donc déjà basculée en
+     * demande à la compagnie maritime, au cas par cas. La base l'a donc basculée en
      * attente de cotation en voyant passer les lignes — on recopie ici le même
      * état dans l'historique, au lieu d'y inscrire un paiement qui n'est pas
      * encore ouvert.
@@ -422,9 +422,10 @@ export default function CommandeGP() {
                   Vos articles voyagent par groupage maritime.
                 </p>
                 <p className="mt-2 text-muted-foreground">
-                  Nous demandons maintenant le prix du transport à notre transitaire. Dès
-                  qu'il nous répond, vous recevez votre facture complète — articles et
-                  transport réunis — dans « Mes commandes ».
+                  Nous consultons maintenant le transporteur pour obtenir le prix exact.
+                  Vous recevez votre facture complète — articles et transport réunis —
+                  dans « Mes commandes »,{' '}
+                  <span className="font-medium text-foreground">sous 72 heures</span>.
                 </p>
                 <p className="mt-2 text-muted-foreground">
                   Vous n'avez rien à régler pour l'instant, et{' '}

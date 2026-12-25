@@ -118,10 +118,10 @@ export const COMMANDES_GP_TABLE = 'app_e08c374bc4_commandes_gp';
 export const LIGNES_COMMANDE_GP_TABLE = 'app_e08c374bc4_lignes_commande_gp';
 export const HISTORIQUE_COMMANDE_GP_TABLE = 'app_e08c374bc4_historique_statut_commande_gp';
 /**
- * Cotations de fret maritime obtenues auprès des transitaires.
+ * Cotations de fret maritime obtenues auprès des transporteurs.
  *
  * Réservée à l'administration par sa politique d'accès : le client voit le
- * montant sur sa facture, jamais le transitaire ni nos conditions.
+ * montant sur sa facture, jamais le transporteur ni nos conditions.
  */
 export const FRET_GROUPAGE_COTATIONS_TABLE = 'app_e08c374bc4_fret_groupage_cotations';
 export const PROSPECTION_FOURNISSEURS_TABLE = 'app_e08c374bc4_prospection_fournisseurs';
@@ -354,7 +354,7 @@ export type StatutCommandeGP =
    * Une commande qui part par la mer commence ici, et n'est PAS payable.
    *
    * Le fret de groupage ne se cote pas chez le transporteur express : il se
-   * demande au transitaire, au cas par cas. Tant qu'il n'est pas connu, un
+   * demande au transporteur, au cas par cas. Tant qu'il n'est pas connu, un
    * total serait un chiffre inventé — et une fois le client payé, on ne
    * revient jamais dessus. La commande attend donc, puis le client reçoit une
    * facture complète : articles et transport réunis, payée une seule fois.
@@ -402,7 +402,7 @@ export const STATUT_COMMANDE_GP_MESSAGES: Record<StatutCommandeGP, string> = {
    * maintenant, ni craindre qu'on lui réclame un supplément plus tard.
    */
   en_attente_cotation_fret:
-    "Vos articles voyagent par groupage maritime. Nous demandons le prix du transport à notre transitaire, puis nous vous envoyons votre facture complète — articles et transport réunis. Vous ne payez qu'une fois, et rien ne vous sera réclamé en plus ensuite.",
+    "Vos articles voyagent par groupage maritime. Nous consultons le transporteur pour obtenir le prix exact, puis nous vous envoyons votre facture complète — articles et transport réunis — sous 72 heures. Vous ne payez qu'une fois, et rien ne vous sera réclamé en plus ensuite.",
   en_attente_paiement:
     "En attente de votre paiement. Une fois réglé, cliquez sur « J'ai payé » pour nous en informer.",
   paiement_recu_verification:
@@ -798,16 +798,16 @@ export interface CommandeGP {
   supplement_transporteur_fcfa: number;
   delai_transporteur: string | null;
 
-  /* --- Fret de groupage, demandé au transitaire ------------------------- */
+  /* --- Fret de groupage, demandé au transporteur ------------------------- */
   /**
-   * Transport maritime obtenu du transitaire, en FCFA.
+   * Transport maritime obtenu du transporteur, en FCFA.
    *
    * Null tant qu'il n'est pas connu : on n'annonce jamais un fret de groupage
    * avant de l'avoir vérifié. Dès qu'il est saisi, la base l'ajoute au total
    * et ouvre le paiement — le client reçoit alors une facture complète, et ce
    * montant ne bougera plus.
    *
-   * Le nom du transitaire et les conditions de la cotation ne sont PAS ici :
+   * Le nom du transporteur et les conditions de la cotation ne sont PAS ici :
    * ils vivent dans une table réservée à l'administration. Le client voit ce
    * qu'il paie, jamais d'où nous le tenons.
    */

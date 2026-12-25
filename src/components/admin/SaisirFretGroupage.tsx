@@ -1,10 +1,10 @@
 /**
- * Saisir le fret maritime obtenu du transitaire, pour une commande en attente.
+ * Saisir le fret maritime obtenu du transporteur, pour une commande en attente.
  *
  * CE QUE CET ÉCRAN FAIT, ET CE QU'IL NE FAIT PAS
  *
  * Il enregistre un montant qui vient d'ailleurs. Il ne le calcule pas, il ne
- * l'estime pas, il ne le déduit d'aucun barème : le transitaire a répondu, on
+ * l'estime pas, il ne le déduit d'aucun barème : le transporteur a répondu, on
  * recopie sa réponse. C'est voulu — un fret de groupage dépend du volume réel,
  * du bateau, de la période, et aucune formule ne remplace sa cotation.
  *
@@ -43,7 +43,7 @@ interface Props {
 }
 
 export default function SaisirFretGroupage({ commande, onEnregistre }: Props) {
-  const [transitaire, setTransitaire] = useState('');
+  const [transporteur, setTransporteur] = useState('');
   const [montant, setMontant] = useState('');
   const [delai, setDelai] = useState('');
   const [note, setNote] = useState('');
@@ -51,7 +51,7 @@ export default function SaisirFretGroupage({ commande, onEnregistre }: Props) {
 
   const montantNombre = Number(montant.replace(/\s/g, ''));
   const montantValide = montant.trim() !== '' && Number.isFinite(montantNombre) && montantNombre >= 0;
-  const pretAEnvoyer = transitaire.trim().length > 1 && montantValide;
+  const pretAEnvoyer = transporteur.trim().length > 1 && montantValide;
 
   const enregistrer = async () => {
     if (!pretAEnvoyer) return;
@@ -70,7 +70,7 @@ export default function SaisirFretGroupage({ commande, onEnregistre }: Props) {
       .from(FRET_GROUPAGE_COTATIONS_TABLE)
       .insert({
         commande_id: commande.id,
-        transitaire: transitaire.trim(),
+        transporteur: transporteur.trim(),
         montant_fcfa: montantNombre,
         delai_annonce: delai.trim() || null,
         note: note.trim() || null,
@@ -101,7 +101,7 @@ export default function SaisirFretGroupage({ commande, onEnregistre }: Props) {
     await supabase.from(HISTORIQUE_COMMANDE_GP_TABLE).insert({
       commande_id: commande.id,
       statut: 'en_attente_paiement',
-      commentaire: `Fret maritime ${montantNombre.toLocaleString('fr-FR')} FCFA — ${transitaire.trim()}`,
+      commentaire: `Fret maritime ${montantNombre.toLocaleString('fr-FR')} FCFA — ${transporteur.trim()}`,
     });
 
     toast.success('Fret enregistré. La facture du client est désormais complète.');
@@ -115,7 +115,7 @@ export default function SaisirFretGroupage({ commande, onEnregistre }: Props) {
     <div className="rounded-md border border-primary/40 bg-primary/5 p-3">
       <p className="flex items-center gap-2 text-sm font-medium text-foreground">
         <Ship className="h-4 w-4" />
-        Fret maritime à obtenir du transitaire
+        Fret maritime à obtenir du transporteur
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
         Cette commande n'est pas payable tant que ce montant manque. Le client attend
@@ -124,13 +124,13 @@ export default function SaisirFretGroupage({ commande, onEnregistre }: Props) {
 
       <div className="mt-3 space-y-3">
         <div>
-          <Label htmlFor="fret-transitaire" className="text-xs">
-            Transitaire consulté
+          <Label htmlFor="fret-transporteur" className="text-xs">
+            Transporteur consulté
           </Label>
           <Input
-            id="fret-transitaire"
-            value={transitaire}
-            onChange={(e) => setTransitaire(e.target.value)}
+            id="fret-transporteur"
+            value={transporteur}
+            onChange={(e) => setTransporteur(e.target.value)}
             placeholder="Nom de la société"
             autoComplete="off"
           />

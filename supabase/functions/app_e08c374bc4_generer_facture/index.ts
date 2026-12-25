@@ -224,7 +224,7 @@ servirAvecCors(async (req: Request) => {
        *
        * Deux chemins, jamais les deux à la fois pour un même article : le
        * porte-à-porte, coté chez le transporteur au moment de commander ; et
-       * le groupage maritime, demandé au transitaire après la commande. Un
+       * le groupage maritime, demandé au transporteur après la commande. Un
        * panier mixte peut porter les deux lignes, et c'est normal.
        *
        * `pousserLigne` écarte les montants nuls : une commande sans transport

@@ -281,7 +281,8 @@ export default function MesCommandesGP() {
                       {detail.montant_total_fcfa.toLocaleString('fr-FR')} FCFA
                     </span>
                     <br />
-                    Le transport s'ajoutera dès que notre transitaire nous aura répondu.
+                    Le transport s'ajoutera dès que le transporteur nous aura répondu, sous
+                    72 heures.
                   </p>
                 ) : (
                   <p className="mt-2 text-right text-sm font-semibold">
