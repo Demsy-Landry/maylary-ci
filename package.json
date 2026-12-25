@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "node scripts/verifier-vercel-json.mjs && node scripts/verifier-images.mjs && node scripts/generer-sitemap.mjs && tsc -b && vite build",
+    "dev": "node scripts/copier-pdfjs.mjs && vite",
+    "build": "node scripts/verifier-vercel-json.mjs && node scripts/verifier-images.mjs && node scripts/generer-sitemap.mjs && node scripts/copier-pdfjs.mjs && tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "sitemap": "node scripts/generer-sitemap.mjs",
@@ -26,6 +26,7 @@
     "clsx": "^2.1.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.26.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.83.0",

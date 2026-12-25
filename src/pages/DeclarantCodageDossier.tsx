@@ -1,0 +1,851 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Download, FileText, Loader2, Lock, Plus, Search,
+  Sparkles, Trash2, Upload,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import PublicHeaderGP from '@/components/PublicHeaderGP';
+import NavDeclarant from '@/components/NavDeclarant';
+import SiteFooter from '@/components/SiteFooter';
+import ChoixListe from '@/components/ChoixListe';
+import { LienDocumentPrive } from '@/components/FichiersPrives';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
+import { useAuth } from '@/hooks/useAuth';
+import { useReferentiels } from '@/hooks/useReferentiels';
+import { useReferencement } from '@/hooks/useReferencement';
+import { taxesOrdonnees } from '@/lib/declaration';
+import { TEC_TABLE, supabase, type PositionTec } from '@/lib/supabase';
+import {
+  CASES_ENTETE, CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, MENTION_CODAGE,
+  TYPES_DOCUMENT, appelerCodage, codeCorrige, lireNombre, urgence,
+  type DocumentCodage, type DossierCodage, type LigneCodage, type TypeDocument,
+} from '@/lib/codage';
+
+const fcfa = (n: number) => Math.round(n).toLocaleString('fr-FR');
+const nombre = (n: number | null) => (n === null ? '' : String(n).replace('.', ','));
+const TAILLE_MAX = 20 * 1024 * 1024;
+const TYPES_ACCEPTES = ['application/pdf', 'image/jpeg', 'image/png'];
+/** Trois articles à la fois : au-delà, le service de classement refuse. */
+const EN_PARALLELE = 3;
+const LIMITE_TEC = 40;
+
+/**
+ * Un champ qui enregistre quand on le quitte.
+ *
+ * Il garde sa saisie tant qu'on y est, et reprend la valeur de la base sinon :
+ * le classement qui se termine sur une ligne ne doit pas effacer ce que
+ * quelqu'un est en train de taper sur une autre.
+ */
+function Champ({
+  valeur, onValider, etiquette, numerique = false, long = false, lecture = false, className, placeholder,
+}: {
+  valeur: string | number | null;
+  onValider: (v: string | number | null) => Promise<boolean>;
+  etiquette: string;
+  numerique?: boolean;
+  long?: boolean;
+  lecture?: boolean;
+  className?: string;
+  placeholder?: string;
+}) {
+  const affichee = typeof valeur === 'number' ? nombre(valeur) : (valeur ?? '');
+  const [saisie, setSaisie] = useState<string | null>(null);
+
+  const quitter = async () => {
+    if (saisie === null) return;
+    if (saisie.trim() === affichee) return setSaisie(null);
+    const v = numerique ? lireNombre(saisie) : saisie.trim() || null;
+    if (v === undefined) return void toast.error(`${etiquette} : ce n’est pas un nombre valable.`);
+    // En cas d'échec, la saisie reste à l'écran : la perdre serait pire.
+    if (await onValider(v)) setSaisie(null);
+  };
+
+  const communs = {
+    value: saisie ?? affichee,
+    onBlur: quitter,
+    readOnly: lecture,
+    placeholder,
+    'aria-label': etiquette,
+    className: `${saisie !== null && numerique && lireNombre(saisie) === undefined ? 'border-destructive ' : ''}${className ?? ''}`,
+  };
+  return long ? (
+    <Textarea {...communs} onChange={(e) => setSaisie(e.target.value)} rows={3} />
+  ) : (
+    <Input {...communs} onChange={(e) => setSaisie(e.target.value)} inputMode={numerique ? 'decimal' : undefined} />
+  );
+}
+
+function Etiquette({ titre, children, className }: { titre: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <span className="mb-1 block text-xs font-medium text-muted-foreground">{titre}</span>
+      {children}
+    </div>
+  );
+}
+
+function BadgeConfiance({ ligne }: { ligne: LigneCodage }) {
+  if (!ligne.proposition_ia) return <Badge variant="outline">Saisie manuelle</Badge>;
+  if (codeCorrige(ligne)) return <Badge variant="outline">Code modifié</Badge>;
+  const c = ligne.confiance;
+  return (
+    <Badge
+      variant="outline"
+      className={
+        c === 'haute' ? '' : c === 'moyenne' ? 'border-amber-500 bg-amber-500/15' : 'border-destructive bg-destructive/10 text-destructive'
+      }
+    >
+      Confiance {c ?? 'inconnue'}
+    </Badge>
+  );
+}
+
+/** Chercher un code dans le tarif, par libellé ou par chiffres. */
+function RechercheTec({ ligne, onChoisir, onFermer }: { ligne: LigneCodage; onChoisir: (code: string) => void; onFermer: () => void }) {
+  const [q, setQ] = useState('');
+  const [resultats, setResultats] = useState<PositionTec[] | null>(null);
+  useEffect(() => {
+    const net = q.trim().replace(/[%_\\]/g, ' ').trim();
+    if (net.length < 2) return setResultats(null);
+    let perime = false;
+    const t = setTimeout(async () => {
+      const parCode = /^[\d.\s]+$/.test(net);
+      const chiffres = net.replace(/\D/g, '');
+      const motif = [chiffres.slice(0, 4), chiffres.slice(4, 6), chiffres.slice(6, 8), chiffres.slice(8, 10)].filter(Boolean).join('.');
+      // La recherche par mots est celle du Déclarant : accents, synonymes, tri.
+      const { data, error } = parCode
+        ? await supabase.from(TEC_TABLE).select('code_hs, designation, unite_us, taux_dd, categorie, statut')
+            .like('code_hs', `${motif}%`).order('code_hs').limit(LIMITE_TEC)
+        : await supabase.rpc('app_e08c374bc4_tec_chercher', { p_texte: net, p_limite: LIMITE_TEC });
+      if (perime) return;
+      if (error) toast.error('Le tarif n’a pas pu être consulté.');
+      setResultats((data as PositionTec[]) ?? []);
+    }, 300);
+    return () => {
+      perime = true;
+      clearTimeout(t);
+    };
+  }, [q]);
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onFermer()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Chercher au tarif</DialogTitle>
+          <DialogDescription>{ligne.designation}</DialogDescription>
+        </DialogHeader>
+        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Mot du libellé, ou début du code" aria-label="Recherche au tarif" />
+        {resultats?.length === 0 && <p className="text-sm text-muted-foreground">Aucune position ne correspond.</p>}
+        <ul className="divide-y">
+          {resultats?.map((p) => (
+            <li key={p.code_hs}>
+              <button type="button" onClick={() => onChoisir(p.code_hs)} className="flex w-full gap-3 px-1 py-2 text-left text-sm hover:bg-muted">
+                <span className="shrink-0 font-semibold tabular-nums">{p.code_hs}</span>
+                <span className="min-w-0 flex-1">{p.designation}</span>
+                <span className="shrink-0 tabular-nums">{p.taux_dd} %</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {resultats?.length === LIMITE_TEC && <p className="text-xs text-muted-foreground">Les {LIMITE_TEC} premières positions : précisez la recherche.</p>}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default function DeclarantCodageDossier() {
+  const { id = '' } = useParams();
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const ref = useReferentiels();
+  useReferencement({ titre: 'Dossier de codage', description: 'Votre dossier de codage.', horsIndex: true });
+
+  const [d, setD] = useState<DossierCodage | null>(null);
+  const [introuvable, setIntrouvable] = useState(false);
+  const [lignes, setLignes] = useState<LigneCodage[]>([]);
+  const [docs, setDocs] = useState<DocumentCodage[]>([]);
+  const [typeDepot, setTypeDepot] = useState<TypeDocument>('facture');
+  const [occupe, setOccupe] = useState<string | null>(null);
+  const [enClassement, setEnClassement] = useState<Set<string>>(new Set());
+  const [echecs, setEchecs] = useState<Record<string, string>>({});
+  const [ouvertes, setOuvertes] = useState<Set<string>>(new Set());
+  const [prioritaires, setPrioritaires] = useState(false);
+  const [recherche, setRecherche] = useState<LigneCodage | null>(null);
+  const fichiers = useRef<HTMLInputElement>(null);
+  const moi = user?.id;
+
+  const charger = useCallback(async () => {
+    if (!moi) return null;
+    const [a, b, c] = await Promise.all([
+      supabase.from(CODAGE_DOSSIERS).select('*').eq('id', id).eq('user_id', moi).maybeSingle(),
+      supabase.from(CODAGE_LIGNES).select(COLONNES_LIGNES).eq('dossier_id', id)
+        .order('numero_ligne').order('created_at').order('id'),
+      supabase.from(CODAGE_DOCUMENTS).select('id, nom_fichier, storage_path, pages, type_document').eq('dossier_id', id).order('created_at'),
+    ]);
+    if (a.error || b.error || c.error) {
+      toast.error('Le dossier n’a pas pu être chargé. Vérifiez votre connexion.');
+      return null;
+    }
+    if (!a.data) {
+      setIntrouvable(true);
+      return null;
+    }
+    const lues = b.data as unknown as LigneCodage[];
+    setD(a.data as DossierCodage);
+    setLignes(lues);
+    setDocs(c.data as DocumentCodage[]);
+    return { dossier: a.data as DossierCodage, lignes: lues };
+  }, [id, moi]);
+
+  useEffect(() => {
+    void charger();
+  }, [charger]);
+
+  // Fermer l'onglet au milieu d'un classement laisse des articles sans code.
+  useEffect(() => {
+    if (!occupe) return;
+    const retenir = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', retenir);
+    return () => window.removeEventListener('beforeunload', retenir);
+  }, [occupe]);
+
+  const lecture = d?.statut === 'valide';
+
+  const enregistrerDossier = async (champs: Partial<DossierCodage>) => {
+    const { data, error } = await supabase.from(CODAGE_DOSSIERS).update(champs).eq('id', id).select('*').single();
+    if (error) {
+      toast.error(error.message || 'L’enregistrement a échoué.');
+      return false;
+    }
+    setD(data as DossierCodage);
+    return true;
+  };
+
+  const enregistrerLigne = async (ligne: LigneCodage, champs: Partial<LigneCodage>) => {
+    const { data, error } = await supabase.from(CODAGE_LIGNES).update(champs).eq('id', ligne.id).select(COLONNES_LIGNES).single();
+    if (error) {
+      toast.error(error.message || 'L’enregistrement a échoué.');
+      return false;
+    }
+    const apres = data as unknown as LigneCodage;
+    setLignes((l) => l.map((x) => (x.id === ligne.id ? apres : x)));
+    // La base annule la liquidation quand une donnée qui y entre change.
+    if ('hs_code' in champs || 'valeur_fob' in champs || 'poids_brut' in champs) {
+      setD((x) => x && { ...x, liquidation: null, caf_total: null, total_general: null });
+    }
+    return true;
+  };
+
+  // ---------- Pièces ----------
+  const deposer = async (liste: FileList | null) => {
+    if (!liste?.length || !moi) return;
+    const { PAGES_MAX, enImages } = await import('@/lib/pdf-en-images').catch(() => ({ PAGES_MAX: 0, enImages: null }));
+    if (!enImages) return void toast.error('Le lecteur de documents n’a pas pu se charger. Rechargez la page.');
+    for (const f of Array.from(liste)) {
+      setOccupe(`Dépôt de ${f.name}…`);
+      const deposes: string[] = [];
+      try {
+        if (!TYPES_ACCEPTES.includes(f.type)) throw new Error(`« ${f.name} » : seuls les PDF, JPEG et PNG sont acceptés.`);
+        if (f.size > TAILLE_MAX) throw new Error(`« ${f.name} » dépasse 20 Mo.`);
+        const images = await enImages(f);
+        const racine = `${moi}/${id}/${crypto.randomUUID()}`;
+        const envoyer = async (chemin: string, corps: Blob, type: string) => {
+          const { error } = await supabase.storage.from(CODAGE_BUCKET).upload(chemin, corps, { contentType: type });
+          if (error) throw new Error(`« ${f.name} » n’a pas pu être envoyé.`);
+          deposes.push(chemin);
+          return chemin;
+        };
+        const extension = f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : 'jpg';
+        const source = await envoyer(`${racine}/original.${extension}`, f, f.type);
+        const pages: string[] = [];
+        for (const [i, image] of images.entries()) pages.push(await envoyer(`${racine}/page-${i + 1}.jpg`, image, 'image/jpeg'));
+        const { error } = await supabase
+          .from(CODAGE_DOCUMENTS)
+          .insert({ dossier_id: id, nom_fichier: f.name, storage_path: source, pages, type_document: typeDepot });
+        if (error) throw new Error(`« ${f.name} » n’a pas pu être rattaché au dossier.`);
+      } catch (e) {
+        if (deposes.length) await supabase.storage.from(CODAGE_BUCKET).remove(deposes);
+        toast.error((e as Error).message || `« ${f.name} » n’a pas pu être lu (${PAGES_MAX} pages au plus).`);
+      }
+    }
+    setOccupe(null);
+    if (fichiers.current) fichiers.current.value = '';
+    await charger();
+  };
+
+  const retirer = async (doc: DocumentCodage) => {
+    if (!window.confirm(`Retirer « ${doc.nom_fichier} » du dossier ?`)) return;
+    const { error } = await supabase.from(CODAGE_DOCUMENTS).delete().eq('id', doc.id);
+    if (error) return void toast.error('La pièce n’a pas pu être retirée.');
+    setDocs((l) => l.filter((x) => x.id !== doc.id));
+    await supabase.storage.from(CODAGE_BUCKET).remove([...new Set([doc.storage_path, ...doc.pages])]);
+  };
+
+  // ---------- Lecture et classement ----------
+  const classer = async (aClasser: LigneCodage[]) => {
+    const file = [...aClasser];
+    let faits = 0;
+    setEchecs((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !file.some((l) => l.id === k))));
+    const suivre = () => setOccupe(`Classement : ${faits} article(s) sur ${aClasser.length}…`);
+    suivre();
+    const ouvrier = async () => {
+      for (let l = file.shift(); l; l = file.shift()) {
+        const { id: cible } = l;
+        setEnClassement((s) => new Set(s).add(cible));
+        try {
+          await appelerCodage({ action: 'classer', ligne_id: cible });
+          const { data } = await supabase.from(CODAGE_LIGNES).select(COLONNES_LIGNES).eq('id', cible).single();
+          if (data) setLignes((x) => x.map((y) => (y.id === cible ? (data as unknown as LigneCodage) : y)));
+        } catch (e) {
+          setEchecs((x) => ({ ...x, [cible]: (e as Error).message }));
+        }
+        setEnClassement((s) => {
+          const suite = new Set(s);
+          suite.delete(cible);
+          return suite;
+        });
+        faits += 1;
+        suivre();
+      }
+    };
+    await Promise.all(Array.from({ length: EN_PARALLELE }, ouvrier));
+    await charger();
+    setOccupe(null);
+  };
+
+  const traiter = async () => {
+    if (lignes.length && !window.confirm('Relire les documents remplace toutes les lignes actuelles, y compris vos corrections. Continuer ?')) return;
+    setOccupe('Lecture et recoupement des documents… une à deux minutes.');
+    try {
+      await appelerCodage({ action: 'extraire', dossier_id: id });
+    } catch (e) {
+      toast.error((e as Error).message);
+      setOccupe(null);
+      await charger();
+      return;
+    }
+    const apres = await charger();
+    if (!apres?.lignes.length) return setOccupe(null);
+    await classer(apres.lignes);
+  };
+
+  const ajouter = async () => {
+    const { data, error } = await supabase
+      .from(CODAGE_LIGNES)
+      .insert({ dossier_id: id, numero_ligne: Math.max(0, ...lignes.map((l) => l.numero_ligne)) + 1, designation: 'Nouvel article' })
+      .select('id')
+      .single();
+    if (error) return void toast.error('La ligne n’a pas pu être ajoutée.');
+    setOuvertes((s) => new Set(s).add(data.id));
+    await charger();
+  };
+
+  const supprimerLigne = async (l: LigneCodage) => {
+    if (!window.confirm(`Supprimer l’article « ${l.designation} » ?`)) return;
+    const { error } = await supabase.from(CODAGE_LIGNES).delete().eq('id', l.id);
+    if (error) return void toast.error('La ligne n’a pas pu être supprimée.');
+    await charger();
+  };
+
+  // ---------- Liquidation, validation, fiche ----------
+  const appelerBase = async (nom: 'liquider' | 'valider', attente: string) => {
+    setOccupe(attente);
+    const { error } = await supabase.rpc(`app_e08c374bc4_codage_${nom}`, { p_dossier: id });
+    if (error) toast.error(error.message);
+    const apres = await charger();
+    setOccupe(null);
+    return error ? null : apres;
+  };
+
+  const construire = async (dossier: DossierCodage, articles: LigneCodage[]) => {
+    const { construireFicheCodage, nomFicheCodage } = await import('@/lib/codage-pdf');
+    const regime = dossier.liquidation?.regime;
+    return {
+      pdf: construireFicheCodage(dossier, articles, regime ? `${regime.code} — ${regime.libelle}` : dossier.regime),
+      nom: nomFicheCodage(dossier.reference),
+    };
+  };
+
+  const telecharger = async () => {
+    if (!d) return;
+    try {
+      const { pdf, nom } = await construire(d, lignes);
+      pdf.save(nom);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  const archiverFiche = async (dossier: DossierCodage, articles: LigneCodage[]) => {
+    try {
+      const { pdf, nom } = await construire(dossier, articles);
+      const chemin = `${moi}/${id}/${crypto.randomUUID()}/fiche.pdf`;
+      const envoi = await supabase.storage.from(CODAGE_BUCKET).upload(chemin, pdf.output('blob'), { contentType: 'application/pdf' });
+      if (envoi.error) throw envoi.error;
+      const { error } = await supabase
+        .from(CODAGE_DOCUMENTS)
+        .insert({ dossier_id: id, nom_fichier: nom, storage_path: chemin, pages: [], type_document: 'fiche' });
+      if (error) throw error;
+      await charger();
+    } catch {
+      toast.error('Le dossier est validé, mais la fiche n’a pas pu être archivée. Réessayez avec « Archiver la fiche ».');
+    }
+  };
+
+  const valider = async () => {
+    if (!window.confirm('Valider fige le dossier : il ne se modifiera plus. Vous confirmez avoir contrôlé chaque code ?')) return;
+    const apres = await appelerBase('valider', 'Validation…');
+    if (!apres) return;
+    toast.success('Dossier validé.');
+    await archiverFiche(apres.dossier, apres.lignes);
+  };
+
+  const dupliquer = async () => {
+    const { data, error } = await supabase.rpc('app_e08c374bc4_codage_dupliquer', { p_dossier: id });
+    if (error) return void toast.error('La copie a échoué.');
+    toast.success('Dossier dupliqué. Chaque code est à confirmer de nouveau.');
+    navigate(`/declarant/codage/${data}`);
+  };
+
+  const affichees = useMemo(() => {
+    const numerotees = lignes.map((ligne, i) => ({ ligne, n: i + 1 }));
+    return prioritaires ? numerotees.sort((a, b) => urgence(a.ligne) - urgence(b.ligne) || a.n - b.n) : numerotees;
+  }, [lignes, prioritaires]);
+
+  const cadre = (contenu: React.ReactNode) => (
+    <div className="min-h-screen bg-background">
+      <PublicHeaderGP />
+      <NavDeclarant />
+      <main className="entree-page mx-auto max-w-screen-xl px-4 py-8 sm:px-6">{contenu}</main>
+      <SiteFooter />
+    </div>
+  );
+
+  if (loading) return cadre(<Skeleton className="h-60 w-full" />);
+  if (!user)
+    return cadre(
+      <div className="rounded-xl border border-dashed p-10 text-center">
+        <Lock className="mx-auto h-6 w-6 text-muted-foreground" />
+        <p className="mt-3 text-sm text-muted-foreground">Connectez-vous pour ouvrir ce dossier.</p>
+        <Button asChild className="bouton-anime mt-5">
+          <Link to={`/boutique/compte?retour=/declarant/codage/${id}`}>Se connecter</Link>
+        </Button>
+      </div>,
+    );
+  if (introuvable)
+    return cadre(
+      <p className="text-sm text-muted-foreground">
+        Ce dossier n’existe pas ou ne vous appartient pas.{' '}
+        <Link to="/declarant/codage" className="underline">Retour à vos dossiers</Link>
+      </p>,
+    );
+  if (!d) return cadre(<Skeleton className="h-60 w-full" />);
+
+  const poidsLignes = lignes.reduce((s, l) => s + (l.poids_brut ?? 0), 0);
+  const ecartPoids = d.poids_brut_total !== null && lignes.length > 0 ? d.poids_brut_total - poidsLignes : 0;
+  const aConfirmer = lignes.filter((l) => !l.hs_code_valide_par_humain).length;
+  const sansCode = lignes.filter((l) => !l.code_en_base);
+  const liq = d.liquidation;
+  const sources = docs.filter((x) => x.type_document !== 'fiche');
+  const fige = lecture || !!occupe;
+
+  const champDossier = (cle: keyof DossierCodage, titre: string, numerique = false, className?: string) => (
+    <Etiquette titre={titre} className={className}>
+      <Champ
+        key={cle}
+        valeur={d[cle] as string | number | null}
+        etiquette={titre}
+        numerique={numerique}
+        lecture={fige}
+        onValider={(v) => {
+          if (cle === 'nombre_colis' && typeof v === 'number' && !Number.isInteger(v)) {
+            toast.error('Le nombre de colis est un nombre entier.');
+            return Promise.resolve(false);
+          }
+          return enregistrerDossier({ [cle]: v });
+        }}
+      />
+    </Etiquette>
+  );
+
+  return cadre(
+    <>
+      <Link to="/declarant/codage" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" /> Tous les dossiers
+      </Link>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <h1 className="trait-anime font-display text-2xl font-extrabold text-foreground">{d.reference ?? 'Nouveau dossier'}</h1>
+        <Badge variant={lecture ? 'default' : 'outline'}>{lecture ? 'Validé — lecture seule' : 'Brouillon'}</Badge>
+        <span className="flex-1" />
+        <Button variant="outline" size="sm" onClick={dupliquer} disabled={!!occupe}>
+          <Copy className="mr-1.5 h-4 w-4" /> Dupliquer
+        </Button>
+      </div>
+      <p role="note" className="mt-4 flex gap-2 rounded-lg border border-amber-500 bg-amber-500/10 p-3 text-sm font-medium">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        {MENTION_CODAGE}
+      </p>
+      {occupe && (
+        <p role="status" className="sticky top-40 z-20 mt-4 lg:top-28 flex items-center gap-2 rounded-lg border bg-card p-3 text-sm shadow-md">
+          <Loader2 className="h-4 w-4 animate-spin" /> {occupe} Gardez cette page ouverte.
+        </p>
+      )}
+
+      {/* ---------- Pièces ---------- */}
+      <section className="mt-8">
+        <h2 className="font-display text-lg font-bold">Documents</h2>
+        {!lecture && (
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <Etiquette titre="Nature du document">
+              <select
+                aria-label="Nature du document"
+                value={typeDepot}
+                onChange={(e) => setTypeDepot(e.target.value as TypeDocument)}
+                className="h-9 rounded-md border bg-background px-3 text-sm"
+              >
+                {TYPES_DOCUMENT.map((t) => <option key={t.code} value={t.code}>{t.libelle}</option>)}
+              </select>
+            </Etiquette>
+            <input ref={fichiers} type="file" multiple accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={(e) => deposer(e.target.files)} data-testid="fichiers" />
+            <Button variant="outline" onClick={() => fichiers.current?.click()} disabled={!!occupe}>
+              <Upload className="mr-1.5 h-4 w-4" /> Déposer des fichiers
+            </Button>
+            <Button className="bouton-anime" onClick={traiter} disabled={!!occupe || sources.length === 0}>
+              <Sparkles className="mr-1.5 h-4 w-4" /> {lignes.length ? 'Relire et reclasser' : 'Lire et classer'}
+            </Button>
+          </div>
+        )}
+        {!lecture && <p className="mt-2 text-xs text-muted-foreground">PDF, JPEG ou PNG, 20 Mo et 15 pages par fichier.</p>}
+        {docs.length > 0 && (
+          <ul className="mt-3 divide-y rounded-lg border bg-card">
+            {docs.map((x) => (
+              <li key={x.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <LienDocumentPrive bucket={CODAGE_BUCKET} valeur={x.storage_path} className="min-w-0 flex-1 truncate text-left hover:underline">
+                  {x.nom_fichier}
+                </LienDocumentPrive>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {x.type_document === 'fiche' ? 'Fiche archivée' : TYPES_DOCUMENT.find((t) => t.code === x.type_document)?.libelle}
+                  {x.pages.length > 0 && ` · ${x.pages.length} p.`}
+                </span>
+                {!lecture && (
+                  <Button size="sm" variant="ghost" onClick={() => retirer(x)} disabled={!!occupe} aria-label={`Retirer ${x.nom_fichier}`}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {d.alertes?.length > 0 && (
+          <div className="mt-3 rounded-lg border border-amber-500 bg-amber-500/10 p-3 text-sm">
+            <p className="font-semibold">Relevé à la lecture des documents — à contrôler</p>
+            <ul className="mt-1 list-disc space-y-1 pl-5">{d.alertes.map((a) => <li key={a}>{a}</li>)}</ul>
+          </div>
+        )}
+      </section>
+
+      {/* ---------- En-tête ---------- */}
+      <section className="mt-8">
+        <h2 className="font-display text-lg font-bold">En-tête du dossier</h2>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {champDossier('reference', 'Référence')}
+          {champDossier('expediteur', "Fournisseur à l'étranger (expéditeur)", false, 'lg:col-span-1')}
+          {champDossier('destinataire', 'Importateur (destinataire)', false, 'sm:col-span-2')}
+          {champDossier('poids_brut_total', 'Poids brut total (kg)', true)}
+          {champDossier('nombre_colis', 'Nombre de colis', true)}
+          <Etiquette titre="Devise de la facture">
+            {fige ? <Input readOnly value={d.devise} aria-label="Devise" /> : (
+              <ChoixListe options={ref.monnaies} valeur={d.devise} onChange={(v) => v && void enregistrerDossier({ devise: v })} />
+            )}
+          </Etiquette>
+          {['EUR', 'XOF', 'XAF'].includes(d.devise) ? (
+            <Etiquette titre="Taux de change (parité fixe)">
+              <Input readOnly value={nombre(d.taux_change)} aria-label="Taux de change" className="bg-muted" />
+            </Etiquette>
+          ) : champDossier('taux_change', `Taux douanier : 1 ${d.devise} en XOF`, true)}
+          {champDossier('fret_total', `Fret total (${d.devise})`, true)}
+          {champDossier('assurance_total', 'Assurance totale (XOF, sans conversion)', true)}
+          <Etiquette titre="Régime statistique" className="sm:col-span-2">
+            {fige ? <Input readOnly value={d.regime} aria-label="Régime" /> : (
+              <ChoixListe options={ref.regimes} valeur={d.regime} onChange={(v) => v && void enregistrerDossier({ regime: v })} />
+            )}
+          </Etiquette>
+        </div>
+        <details className="mt-4 rounded-lg border p-3">
+          <summary className="cursor-pointer text-sm font-medium">Autres mentions de la fiche</summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {CASES_ENTETE.map((c) => (
+              <Etiquette key={c.cle} titre={c.libelle}>
+                <Champ
+                  valeur={d.entete?.[c.cle] ?? null}
+                  etiquette={c.libelle}
+                  lecture={fige}
+                  onValider={(v) => enregistrerDossier({ entete: { ...d.entete, [c.cle]: String(v ?? '') } })}
+                />
+              </Etiquette>
+            ))}
+          </div>
+        </details>
+      </section>
+
+      {/* ---------- Articles ---------- */}
+      <section className="mt-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-display text-lg font-bold">Articles</h2>
+          {lignes.length > 0 && !lecture && (
+            <span className="text-sm text-muted-foreground">
+              {aConfirmer === 0 ? 'Tous les codes sont confirmés.' : `${aConfirmer} code(s) à confirmer sur ${lignes.length}.`}
+            </span>
+          )}
+          <span className="flex-1" />
+          {lignes.length > 1 && !lecture && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={prioritaires} onChange={(e) => setPrioritaires(e.target.checked)} />
+              À vérifier d’abord
+            </label>
+          )}
+          {!lecture && sansCode.length > 0 && (
+            <Button size="sm" variant="outline" disabled={!!occupe} onClick={() => classer(sansCode)}>
+              <Sparkles className="mr-1.5 h-4 w-4" /> Classer les {sansCode.length} sans code valable
+            </Button>
+          )}
+          {!lecture && (
+            <Button size="sm" variant="outline" onClick={ajouter} disabled={!!occupe}>
+              <Plus className="mr-1.5 h-4 w-4" /> Ajouter un article
+            </Button>
+          )}
+        </div>
+        {Math.abs(ecartPoids) > 1 && (
+          <p className="mt-3 rounded-lg border border-amber-500 bg-amber-500/10 p-3 text-sm">
+            Le poids brut de l’en-tête ({nombre(d.poids_brut_total)} kg) et la somme des lignes ({nombre(Number(poidsLignes.toFixed(3)))} kg) diffèrent.
+            Contrôlez la packing list : la validation est bloquée tant que l’écart subsiste.
+          </p>
+        )}
+        {lignes.length === 0 ? (
+          <p className="mt-3 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+            Déposez vos documents puis lancez la lecture, ou ajoutez les articles à la main.
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {affichees.map(({ ligne: l, n }) => {
+              const u = urgence(l);
+              const ouverte = ouvertes.has(l.id);
+              const classement = enClassement.has(l.id);
+              const maj = (champ: keyof LigneCodage) => (v: string | number | null) => enregistrerLigne(l, { [champ]: v });
+              return (
+                <li
+                  key={l.id}
+                  data-testid="article"
+                  className={`rounded-xl border border-l-4 bg-card p-4 ${
+                    u === 0 ? 'border-l-destructive' : u <= 2 ? 'border-l-amber-500' : u === 4 ? 'border-l-emerald-600' : 'border-l-border'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display text-sm font-bold">Article {n}</span>
+                    <BadgeConfiance ligne={l} />
+                    {l.hs_code_valide_par_humain && <Badge className="bg-emerald-600 text-white">Confirmé par vous</Badge>}
+                    {classement && <span className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> classement…</span>}
+                    <span className="flex-1" />
+                    {!lecture && !l.hs_code_valide_par_humain && (
+                      <Button size="sm" disabled={!!occupe || !l.code_en_base} onClick={() => enregistrerLigne(l, { hs_code_valide_par_humain: true })}>
+                        <Check className="mr-1.5 h-4 w-4" /> Confirmer ce code
+                      </Button>
+                    )}
+                    {!lecture && l.hs_code_valide_par_humain && (
+                      <Button size="sm" variant="ghost" disabled={!!occupe} onClick={() => enregistrerLigne(l, { hs_code_valide_par_humain: false })}>
+                        Annuler la confirmation
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
+                    <Etiquette titre="Désignation" className="sm:col-span-2 lg:col-span-6">
+                      <Champ
+                        valeur={l.designation} etiquette={`Désignation, article ${n}`} lecture={fige}
+                        onValider={(v) => {
+                          if (v) return enregistrerLigne(l, { designation: String(v) });
+                          toast.error('La désignation ne peut pas être vide.');
+                          return Promise.resolve(false);
+                        }}
+                      />
+                    </Etiquette>
+                    <Etiquette titre="Code SH" className="lg:col-span-4">
+                      <div className="flex gap-1">
+                        <Champ valeur={l.hs_code} etiquette={`Code SH, article ${n}`} lecture={fige} onValider={maj('hs_code')} placeholder="0000.00.00.00" className="font-semibold tabular-nums" />
+                        {!lecture && (
+                          <Button variant="outline" size="icon" disabled={!!occupe} onClick={() => setRecherche(l)} aria-label={`Chercher au tarif, article ${n}`}>
+                            <Search className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </Etiquette>
+                    <Etiquette titre="Taux DD (tarif)" className="lg:col-span-2">
+                      <p className="flex h-9 items-center text-sm font-bold tabular-nums">{l.taux_dd === null ? 'Non confirmé' : `${nombre(l.taux_dd)} %`}</p>
+                    </Etiquette>
+                    <p className="text-sm sm:col-span-2 lg:col-span-12">
+                      {l.code_en_base ? (
+                        <><span className="text-muted-foreground">Libellé au tarif : </span>{l.libelle_sh}</>
+                      ) : (
+                        <span className="font-semibold text-destructive">
+                          {l.hs_code
+                            ? `Le code ${l.hs_code} est absent de la base TEC : taux non confirmé. Choisissez un code du tarif.`
+                            : 'Aucun code. Lancez le classement ou choisissez-en un au tarif.'}
+                        </span>
+                      )}
+                      {l.code_en_base && l.statut_tec !== 'actif' && (
+                        <span className="mt-1 block font-medium text-amber-700 dark:text-amber-400">
+                          Cette ligne du tarif est signalée « à vérifier » dans la base : contrôlez le taux sur le tarif officiel.
+                        </span>
+                      )}
+                    </p>
+                    <Etiquette titre={`FOB (${d.devise})`} className="lg:col-span-3"><Champ numerique valeur={l.valeur_fob} etiquette={`FOB, article ${n}`} lecture={fige} onValider={maj('valeur_fob')} /></Etiquette>
+                    <Etiquette titre="Poids brut (kg)" className="lg:col-span-2"><Champ numerique valeur={l.poids_brut} etiquette={`Poids brut, article ${n}`} lecture={fige} onValider={maj('poids_brut')} /></Etiquette>
+                    <Etiquette titre="Poids net (kg)" className="lg:col-span-2"><Champ numerique valeur={l.poids_net} etiquette={`Poids net, article ${n}`} lecture={fige} onValider={maj('poids_net')} /></Etiquette>
+                    <Etiquette titre="Quantité" className="lg:col-span-2"><Champ numerique valeur={l.quantite} etiquette={`Quantité, article ${n}`} lecture={fige} onValider={maj('quantite')} /></Etiquette>
+                    <Etiquette titre="Origine" className="lg:col-span-3"><Champ valeur={l.origine} etiquette={`Origine, article ${n}`} lecture={fige} onValider={maj('origine')} /></Etiquette>
+                  </div>
+
+                  {echecs[l.id] && <p className="mt-3 text-sm text-destructive">{echecs[l.id]}</p>}
+                  {l.justification && !ouverte && <p className="mt-3 text-sm text-muted-foreground">{l.justification}</p>}
+                  <button
+                    type="button"
+                    aria-expanded={ouverte}
+                    onClick={() => setOuvertes((s) => {
+                      const suite = new Set(s);
+                      if (!suite.delete(l.id)) suite.add(l.id);
+                      return suite;
+                    })}
+                    className="mt-2 inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
+                  >
+                    {ouverte ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />} Justification du classement
+                  </button>
+                  {ouverte && (
+                    <div className="mt-3 space-y-3">
+                      {codeCorrige(l) && (
+                        <p className="text-sm font-medium">
+                          Code choisi par vous ; l’IA proposait {l.proposition_ia?.code_hs || 'aucun code'}. Adaptez la justification si elle porte sur cette proposition.
+                        </p>
+                      )}
+                      <Etiquette titre="Justification courte">
+                        <Champ long valeur={l.justification} etiquette={`Justification courte, article ${n}`} lecture={fige} onValider={maj('justification')} />
+                      </Etiquette>
+                      <Etiquette titre="Justification détaillée (textes cités par l’IA : à confronter au tarif)">
+                        <Champ long valeur={l.justification_detaillee} etiquette={`Justification détaillée, article ${n}`} lecture={fige} onValider={maj('justification_detaillee')} className="min-h-64" />
+                      </Etiquette>
+                      {!lecture && (
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" variant="outline" disabled={!!occupe} onClick={() => {
+                            if (!l.hs_code || window.confirm('Reclasser remplace le code et la justification de cet article. Continuer ?')) void classer([l]);
+                          }}>
+                            <Sparkles className="mr-1.5 h-4 w-4" /> {l.hs_code ? 'Reclasser' : 'Classer'} cet article
+                          </Button>
+                          <Button size="sm" variant="ghost" disabled={!!occupe} onClick={() => supprimerLigne(l)}>
+                            <Trash2 className="mr-1.5 h-4 w-4" /> Supprimer l’article
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* ---------- Liquidation ---------- */}
+      {lignes.length > 0 && (
+        <section className="mt-8">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="flex-1 font-display text-lg font-bold">Liquidation</h2>
+            {!lecture && !liq && (
+              <Button className="bouton-anime" disabled={!!occupe} onClick={() => appelerBase('liquider', 'Calcul de la liquidation…')}>
+                Calculer la liquidation
+              </Button>
+            )}
+          </div>
+          {!liq ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Fret réparti au poids brut, assurance répartie à la valeur FOB, droits au taux du tarif. Toute correction d’un article impose de recalculer.
+            </p>
+          ) : (
+            <>
+              <div className="mt-3 overflow-x-auto rounded-lg border" tabIndex={0} role="region" aria-label="Liquidation par article">
+                <table className="w-full whitespace-nowrap text-right text-sm tabular-nums">
+                  <thead className="bg-muted text-xs">
+                    <tr>
+                      {['Art.', 'Code SH', 'FOB', 'Fret', 'Assurance', 'CAF', 'DD', 'RST', 'PCS', 'PUA', 'PCC', 'TVA', 'Total'].map((t) => (
+                        <th key={t} className="px-3 py-2 font-semibold">{t}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {liq.lignes.map((x, i) => {
+                      const m = Object.fromEntries(x.taxes.map((t) => [t.code, t.montant_fcfa]));
+                      return (
+                        <tr key={x.numero ?? i}>
+                          <td className="px-3 py-2">{i + 1}</td>
+                          <td className="px-3 py-2">{x.position}</td>
+                          {[x.fob_fcfa, x.fret_fcfa, x.assurance_fcfa, x.caf_fcfa, m.DD, m.RST, m.PCS, m.PUA, m.PCC, m.TVA].map((v, k) => (
+                            <td key={k} className="px-3 py-2">{fcfa(v ?? 0)}</td>
+                          ))}
+                          <td className="px-3 py-2 font-semibold">{fcfa(x.taxes.reduce((s, t) => s + t.montant_fcfa, 0))}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                <dl className="rounded-lg border p-4 text-sm">
+                  {([['FOB', liq.globaux.fob_total_fcfa], ['Fret', liq.globaux.fret_total_fcfa], ['Assurance', liq.globaux.assurance_total_fcfa]] as const).map(([t, v]) => (
+                    <div key={t} className="flex justify-between py-1"><dt>{t}</dt><dd className="tabular-nums">{fcfa(v)} XOF</dd></div>
+                  ))}
+                  <div className="mt-1 flex justify-between border-t pt-2 font-bold"><dt>CAF totale</dt><dd className="tabular-nums">{fcfa(liq.globaux.caf_total_fcfa)} XOF</dd></div>
+                </dl>
+                <dl className="rounded-lg border p-4 text-sm">
+                  {taxesOrdonnees(liq.totaux_taxes).map(([t, v]) => (
+                    <div key={t} className="flex justify-between py-1"><dt>{t}</dt><dd className="tabular-nums">{fcfa(v)} XOF</dd></div>
+                  ))}
+                  <div className="mt-1 flex justify-between border-t pt-2 text-base font-extrabold"><dt>Total général</dt><dd className="tabular-nums">{fcfa(liq.total_a_payer_fcfa)} XOF</dd></div>
+                </dl>
+              </div>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <Button variant="outline" onClick={telecharger} disabled={!!occupe}>
+                  <Download className="mr-1.5 h-4 w-4" /> Fiche « État de codage » (PDF)
+                </Button>
+                {!lecture && (
+                  <Button onClick={valider} disabled={!!occupe || aConfirmer > 0}>
+                    <Check className="mr-1.5 h-4 w-4" /> Valider le dossier
+                  </Button>
+                )}
+                {!lecture && aConfirmer > 0 && (
+                  <span className="text-sm text-muted-foreground">Confirmez d’abord les {aConfirmer} code(s) restants.</span>
+                )}
+                {lecture && !docs.some((x) => x.type_document === 'fiche') && (
+                  <Button variant="outline" onClick={() => archiverFiche(d, lignes)}>Archiver la fiche</Button>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+      {recherche && (
+        <RechercheTec
+          ligne={recherche}
+          onFermer={() => setRecherche(null)}
+          onChoisir={async (code) => {
+            if (await enregistrerLigne(recherche, { hs_code: code })) setRecherche(null);
+          }}
+        />
+      )}
+    </>,
+  );
+}

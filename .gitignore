@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# Recopié de node_modules par scripts/copier-pdfjs.mjs
+public/pdfjs
 *.local
 
 # Environment variables

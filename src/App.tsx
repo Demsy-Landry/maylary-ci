@@ -66,6 +66,8 @@ const Declarant = lazy(ecranDiffere(() => import('@/pages/Declarant')));
 const DeclarantAbonnement = lazy(ecranDiffere(() => import('@/pages/DeclarantAbonnement')));
 const DeclarantAccueil = lazy(ecranDiffere(() => import('@/pages/DeclarantAccueil')));
 const DeclarantClassification = lazy(ecranDiffere(() => import('@/pages/DeclarantClassification')));
+const DeclarantCodage = lazy(ecranDiffere(() => import('@/pages/DeclarantCodage')));
+const DeclarantCodageDossier = lazy(ecranDiffere(() => import('@/pages/DeclarantCodageDossier')));
 const DeclarantDeclaration = lazy(ecranDiffere(() => import('@/pages/DeclarantDeclaration')));
 const DeclarantHistorique = lazy(ecranDiffere(() => import('@/pages/DeclarantHistorique')));
 const DeclarantTableauDeBord = lazy(ecranDiffere(() => import('@/pages/DeclarantTableauDeBord')));
@@ -168,6 +170,8 @@ function App() {
                 <Route path="/declarant" element={<DeclarantAccueil />} />
                 <Route path="/declarant/atelier" element={<Declarant />} />
                 <Route path="/declarant/classer" element={<DeclarantClassification />} />
+                <Route path="/declarant/codage" element={<DeclarantCodage />} />
+                <Route path="/declarant/codage/:id" element={<DeclarantCodageDossier />} />
                 <Route path="/declarant/declaration" element={<DeclarantDeclaration />} />
                 {/* Le simulateur et la déclaration ne font plus qu'un écran.
                     L'ancienne adresse reste valide : un raccourci enregistré
