@@ -40,7 +40,7 @@ import {
  * On ne lui vend donc pas « un moteur TEC UEMOA » — on lui vend la question
  * qu'il se pose vraiment : « ça va me coûter combien à la douane ? »
  *
- * Le chiffre de 6 298 positions n'est pas décoratif non plus. C'est la preuve
+ * Le chiffre de 6 380 positions n'est pas décoratif non plus. C'est la preuve
  * que le service ne devine pas. Sur un marché où l'estimation approximative est
  * la norme, dire d'où vient le taux EST l'argument.
  */
@@ -166,7 +166,7 @@ export default function DeclarantAccueil() {
             <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-2 text-sm text-white/75">
               <span className="flex items-center gap-2">
                 <FileCheck2 className="h-4 w-4 text-primary-emphasis" />
-                <span className="tabular-nums">6 298 positions tarifaires officielles</span>
+                <span className="tabular-nums">6 380 positions tarifaires officielles</span>
               </span>
               <span className="flex items-center gap-2">
                 <Scale className="h-4 w-4 text-primary-emphasis" />

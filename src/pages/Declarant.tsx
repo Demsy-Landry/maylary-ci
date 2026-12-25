@@ -376,7 +376,7 @@ export default function Declarant() {
             <p className="mt-1 max-w-prose text-sm text-muted-foreground">
               Trouvez la position tarifaire d'une marchandise et calculez les droits et taxes dus
               en Côte d'Ivoire, à l'importation comme à l'exportation. Les taux viennent du{' '}
-              <strong className="text-foreground">TEC UEMOA officiel</strong> — 6 298 codes, aucun
+              <strong className="text-foreground">TEC UEMOA officiel</strong> — 6 380 codes, aucun
               taux estimé.
             </p>
           </div>

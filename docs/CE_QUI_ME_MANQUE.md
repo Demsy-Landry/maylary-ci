@@ -10,7 +10,7 @@ inventé n'entre dans un prix.
 
 | Table | Contenu |
 |---|---|
-| `tec_dd_reference` (positions tarifaires) | **6 298** ✅ |
+| `tec_dd_reference` (positions tarifaires) | **6 380** ✅ |
 | `regimes_origine` (droit commun, APE, ZLECAf, CEDEAO) | **4** ✅ |
 | `produits` (catalogue) | **60** ✅ |
 | `marchandises_reglementees` (fiches AIRP) | **3** ⚠️ à élargir |

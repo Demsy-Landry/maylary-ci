@@ -50,7 +50,7 @@ const SERVICES = [
     icone: ShieldCheck,
     titre: 'Le Déclarant',
     texte:
-      "Position tarifaire, classification assistée, calcul des droits et taxes, bulletin de liquidation imprimable. Les taux viennent du TEC UEMOA officiel — 6 298 codes, aucun taux estimé.",
+      "Position tarifaire, classification assistée, calcul des droits et taxes, bulletin de liquidation imprimable. Les taux viennent du TEC UEMOA officiel — 6 380 codes, aucun taux estimé.",
     lien: '/declarant',
   },
   {
