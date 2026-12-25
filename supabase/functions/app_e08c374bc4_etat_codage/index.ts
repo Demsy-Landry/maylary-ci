@@ -138,10 +138,10 @@ const SCHEMA_FORMULAIRE = objet({
   transport_titre: texte('Numéro de LTA ou de connaissement'),
   transport_vol: texte("Numéro de vol ou d'escale"),
   transport_date: texte("Date d'arrivée, à défaut de départ, au format JJ/MM/AAAA"),
-  transport_mode: { type: 'string', enum: ['', '1', '2', '3', '4', '5'], description: '1 maritime, 2 ferroviaire, 3 routier, 4 aérien, 5 postal' },
+  transport_mode: texte('Un chiffre : 1 maritime, 2 ferroviaire, 3 routier, 4 aérien, 5 postal'),
   transport_moyen: texte('Nom du navire ou immatriculation'),
   provenance: texte("Pays d'expédition, code ISO à deux lettres"),
-  nature_contrat: { type: 'string', enum: ['', ...INCOTERMS], description: "Sigle de l'incoterm" },
+  nature_contrat: texte("Sigle de l'incoterm en trois lettres, sans le lieu"),
   montant_transfert: texte('Montant total de la facture, chiffres et point décimal seulement'),
 });
 
@@ -309,7 +309,9 @@ async function extraire(base: Base, client: Anthropic, modele: string, mesure: M
   // Une case déjà remplie par le déclarant l'emporte sur la lecture.
   const { data: dossier } = await base.from('app_e08c374bc4_codage_dossiers').select('entete').eq('id', dossierId).single();
   const saisies = Object.entries((dossier?.entete ?? {}) as Record<string, string>).filter(([, v]) => v);
-  const lues = Object.entries(lu.formulaire).map(([k, v]) => [k, v.trim().slice(0, 200)]).filter(([, v]) => v);
+  const lues = Object.entries(lu.formulaire)
+    .map(([k, v]) => [k, v.trim().slice(0, 200)])
+    .filter(([k, v]) => (k === 'transport_mode' ? /^[1-5]$/.test(v) : k === 'nature_contrat' ? INCOTERMS.includes(v) : v));
   const { error: cases } = await base
     .from('app_e08c374bc4_codage_dossiers')
     .update({ entete: { ...Object.fromEntries(lues), ...Object.fromEntries(saisies) } })
