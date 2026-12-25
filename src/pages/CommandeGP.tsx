@@ -187,6 +187,15 @@ export default function CommandeGP() {
    */
   const [montantAPayer, setMontantAPayer] = useState(0);
   const [montantCopie, setMontantCopie] = useState(false);
+  /**
+   * La commande qu'on vient de passer attend le prix du transport maritime.
+   *
+   * On ne montre alors AUCUNE instruction de paiement : le client n'a rien à
+   * régler tant que sa facture n'est pas complète. Lui donner un numéro de
+   * compte maintenant l'inviterait à payer un montant incomplet, qu'il
+   * faudrait ensuite corriger — ce qu'on ne fait jamais.
+   */
+  const [attendCotationFret, setAttendCotationFret] = useState(false);
 
   /**
    * Copie la somme sans espaces ni devise : c'est ce que le champ de la page de
@@ -361,13 +370,25 @@ export default function CommandeGP() {
       toast.error("Votre commande a été créée mais certaines lignes n'ont pas pu être enregistrées.");
     }
 
+    /*
+     * UNE COMMANDE QUI PART PAR LA MER N'EST PAS PAYABLE TOUT DE SUITE.
+     *
+     * Le fret de groupage ne se cote pas chez le transporteur express : il se
+     * demande au transitaire, au cas par cas. La base l'a donc déjà basculée en
+     * attente de cotation en voyant passer les lignes — on recopie ici le même
+     * état dans l'historique, au lieu d'y inscrire un paiement qui n'est pas
+     * encore ouvert.
+     */
+    const partParLaMer = lignes.some((l) => l.mode_acheminement === 'groupage');
+
     await supabase.from(HISTORIQUE_COMMANDE_GP_TABLE).insert({
       commande_id: commande.id,
-      statut: 'en_attente_paiement',
+      statut: partParLaMer ? 'en_attente_cotation_fret' : 'en_attente_paiement',
       commentaire_admin: null,
     });
 
     setMontantAPayer(totalAPayer);
+    setAttendCotationFret(partParLaMer);
     clearCart();
     setSubmitting(false);
     setCommandeCreee(commande.reference_publique);
@@ -386,7 +407,34 @@ export default function CommandeGP() {
             {/* Ne jamais annoncer « les instructions ci-dessous » sans rien
                 en dessous. Un client invité à payer sans savoir où abandonne,
                 et il a raison. */}
-            {canaux.length > 0 ? (
+            {attendCotationFret ? (
+              /*
+               * RIEN À PAYER POUR L'INSTANT, ET IL FAUT LE DIRE CLAIREMENT.
+               *
+               * C'est le moment délicat du circuit : le client vient de
+               * commander et ne reçoit pas de montant. Sans explication, il
+               * croit que quelque chose a échoué. Trois choses à lui dire,
+               * dans cet ordre : sa commande est bien prise, pourquoi le
+               * transport manque encore, et qu'il ne paiera qu'une seule fois.
+               */
+              <div className="mt-4 rounded-md border border-primary/40 bg-primary/5 p-4 text-left text-sm">
+                <p className="font-medium text-foreground">
+                  Vos articles voyagent par groupage maritime.
+                </p>
+                <p className="mt-2 text-muted-foreground">
+                  Nous demandons maintenant le prix du transport à notre transitaire. Dès
+                  qu'il nous répond, vous recevez votre facture complète — articles et
+                  transport réunis — dans « Mes commandes ».
+                </p>
+                <p className="mt-2 text-muted-foreground">
+                  Vous n'avez rien à régler pour l'instant, et{' '}
+                  <span className="font-medium text-foreground">
+                    vous ne paierez qu'une seule fois
+                  </span>
+                  . Aucun supplément ne vous sera réclamé ensuite.
+                </p>
+              </div>
+            ) : canaux.length > 0 ? (
               <>
                 <p className="mt-4 text-sm text-foreground">
                   Réglez sur l'un des comptes ci-dessous, puis rendez-vous dans « Mes commandes » et

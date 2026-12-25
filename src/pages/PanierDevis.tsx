@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Minus, Plus, Trash2, ClipboardList, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import ImageWithFallback from '@/components/ImageWithFallback';
+import { LARGEUR } from '@/lib/photo';
 import { useReferencement } from '@/hooks/useReferencement';
 import { PAGES } from '@/lib/referencement-pages';
 
@@ -150,6 +151,7 @@ export default function PanierDevis() {
                 <div key={item.produit_id} className="flex items-center gap-3 rounded-md border p-3">
                   <ImageWithFallback
                     src={item.photo}
+                    largeur={LARGEUR.vignette}
                     alt={item.nom}
                     className="h-16 w-16 shrink-0 rounded-md border object-cover"
                     fallbackClassName="h-16 w-16 shrink-0 rounded-md border"

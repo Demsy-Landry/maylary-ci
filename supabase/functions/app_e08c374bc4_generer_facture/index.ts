@@ -212,6 +212,26 @@ servirAvecCors(async (req: Request) => {
           montant: Number(l.sous_total),
         });
       }
+
+      /*
+       * LE TRANSPORT EST SUR LA FACTURE, PARCE QUE LE CLIENT L'A PAYÉ.
+       *
+       * La facture ne portait que les articles. Or le total encaissé, lui,
+       * comprend le transport — facturé en ligne séparée depuis que les prix
+       * ne le portent plus. Le client recevait donc un document dont le total
+       * ne correspondait pas à ce qu'il avait versé, ce qui est indéfendable
+       * autant devant lui que devant un contrôle.
+       *
+       * Deux chemins, jamais les deux à la fois pour un même article : le
+       * porte-à-porte, coté chez le transporteur au moment de commander ; et
+       * le groupage maritime, demandé au transitaire après la commande. Un
+       * panier mixte peut porter les deux lignes, et c'est normal.
+       *
+       * `pousserLigne` écarte les montants nuls : une commande sans transport
+       * à facturer n'aura simplement pas la ligne.
+       */
+      pousserLigne(lignes, 'Transport international', source.supplement_transporteur_fcfa);
+      pousserLigne(lignes, 'Transport maritime groupé', source.fret_groupage_fcfa);
     } else if (source_type === 'devis_pro') {
       const { data: lignesDevis } = await supabaseService
         .from('app_e08c374bc4_lignes_devis')

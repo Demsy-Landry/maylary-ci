@@ -5,6 +5,7 @@ import { useCartGP, prixLigne, cleLigne, type CartItemGP } from '@/hooks/useCart
 import { Button } from '@/components/ui/button';
 import { Minus, Plus, Trash2, ShoppingCart, ArrowRight } from 'lucide-react';
 import ImageWithFallback from '@/components/ImageWithFallback';
+import { LARGEUR } from '@/lib/photo';
 import GarantiePayeProtege from '@/components/GarantiePayeProtege';
 import FileGroupage from '@/components/FileGroupage';
 import FretApresVerification from '@/components/FretApresVerification';
@@ -47,6 +48,7 @@ export default function PanierAchat() {
     >
                   <ImageWithFallback
                     src={item.photo}
+                    largeur={LARGEUR.vignette}
                     alt={item.nom}
                     className="h-16 w-16 shrink-0 rounded-md border object-cover"
                     fallbackClassName="h-16 w-16 shrink-0 rounded-md border"

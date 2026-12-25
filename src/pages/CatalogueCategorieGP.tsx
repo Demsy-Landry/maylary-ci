@@ -8,6 +8,7 @@ import { ProductCardGP } from '@/pages/CatalogueGrandPublic';
 import { ChevronLeft } from 'lucide-react';
 import SectorIllustration, { guessSector } from '@/components/illustrations/SectorIllustration';
 import { useReferencement } from '@/hooks/useReferencement';
+import { photo, LARGEUR } from '@/lib/photo';
 
 export default function CatalogueCategorieGP() {
   const { categorieId } = useParams<{ categorieId: string }>();
@@ -89,7 +90,7 @@ export default function CatalogueCategorieGP() {
             <div className="relative mb-6 overflow-hidden rounded-lg">
               {categorie.image_url ? (
                 <img
-                  src={categorie.image_url}
+                  src={photo(categorie.image_url, LARGEUR.grande)}
                   alt={categorie.nom}
                   className="h-40 w-full object-cover sm:h-52"
                 />

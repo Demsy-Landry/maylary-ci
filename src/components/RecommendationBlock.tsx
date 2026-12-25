@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ImageOff } from 'lucide-react';
 import type { Produit } from '@/lib/supabase';
+/* Renommé à l'importation : une variable locale s'appelle déjà `photo`. */
+import { photo as reduire, LARGEUR } from '@/lib/photo';
 
 function Thumb({ produit }: { produit: Produit }) {
   const [imgError, setImgError] = useState(false);
@@ -11,7 +13,7 @@ function Thumb({ produit }: { produit: Produit }) {
     <div className="flex aspect-square w-full items-center justify-center overflow-hidden bg-white">
       {photo && !imgError ? (
         <img
-          src={photo}
+          src={reduire(photo, LARGEUR.carte)}
           alt={produit.nom}
           onError={() => setImgError(true)}
           className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"

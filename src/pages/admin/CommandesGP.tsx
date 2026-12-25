@@ -13,6 +13,7 @@ import {
 } from '@/lib/supabase';
 import AdminNav from '@/components/AdminNav';
 import PreuveReglement from '@/components/admin/PreuveReglement';
+import SaisirFretGroupage from '@/components/admin/SaisirFretGroupage';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,6 +37,7 @@ import {
 } from 'lucide-react';
 
 const STATUT_BADGE_VARIANT: Record<StatutCommandeGP, 'default' | 'secondary' | 'outline' | 'destructive'> = {
+  en_attente_cotation_fret: 'outline',
   en_attente_paiement: 'secondary',
   paiement_recu_verification: 'outline',
   paiement_confirme: 'default',
@@ -46,6 +48,8 @@ const STATUT_BADGE_VARIANT: Record<StatutCommandeGP, 'default' | 'secondary' | '
 };
 
 const STATUTS_ORDONNES: StatutCommandeGP[] = [
+  /* En tête : c'est la seule file où le client attend APRÈS NOUS. */
+  'en_attente_cotation_fret',
   'en_attente_paiement',
   'paiement_recu_verification',
   'paiement_confirme',
@@ -383,11 +387,42 @@ export default function AdminCommandesGP() {
                   </span>
                 </p>
                 <p className="mt-1 text-muted-foreground">
-                  Montant : <span className="font-medium text-foreground">
+                  {gestion.statut === 'en_attente_cotation_fret'
+                    ? 'Articles seuls : '
+                    : 'Montant : '}
+                  <span className="font-medium text-foreground">
                     {gestion.montant_total_fcfa.toLocaleString('fr-FR')} FCFA
                   </span>
+                  {gestion.fret_groupage_fcfa != null && (
+                    <span className="block text-xs">
+                      dont {Number(gestion.fret_groupage_fcfa).toLocaleString('fr-FR')} FCFA de
+                      fret maritime
+                    </span>
+                  )}
                 </p>
               </div>
+
+              {/*
+                * LE FRET DE GROUPAGE, DEMANDÉ AU TRANSITAIRE.
+                *
+                * Tant qu'il manque, cette commande n'est pas payable et le client
+                * attend après nous. C'est pour ça que ce bloc est en tête de la
+                * fenêtre : c'est le seul geste à faire.
+                *
+                * La saisie ne touche pas au total : c'est la base qui l'additionne
+                * et qui ouvre le paiement, d'un seul mouvement. Un administrateur
+                * ne peut donc ni se tromper d'addition, ni ouvrir le paiement en
+                * oubliant le transport.
+                */}
+              {gestion.statut === 'en_attente_cotation_fret' && (
+                <SaisirFretGroupage
+                  commande={gestion}
+                  onEnregistre={() => {
+                    loadCommandes();
+                    closeGestion();
+                  }}
+                />
+              )}
 
               <div className="rounded-md border p-3">
                 <p className="text-sm font-medium text-foreground">Commande chez le fournisseur</p>

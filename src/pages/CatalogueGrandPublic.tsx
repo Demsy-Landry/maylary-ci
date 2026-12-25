@@ -22,6 +22,7 @@ import OrigineProduitBadge from '@/components/OrigineProduitBadge';
 import { ouvrirLeDeclarant } from '@/components/AssistantDeclarant';
 import { useCartGP } from '@/hooks/useCartGP';
 import { cn } from '@/lib/utils';
+import { photo, LARGEUR } from '@/lib/photo';
 import { toast } from 'sonner';
 import { useReferencement } from '@/hooks/useReferencement';
 import { PAGES } from '@/lib/referencement-pages';
@@ -287,7 +288,7 @@ export default function CatalogueGrandPublic() {
                   <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-primary/10">
                     {c.image_url ? (
                       <img
-                        src={c.image_url}
+                        src={photo(c.image_url, LARGEUR.vignette)}
                         alt=""
                         className="h-full w-full object-cover"
                         loading="lazy"
@@ -420,7 +421,7 @@ export function ProductCardGP({ produit }: { produit: Produit }) {
       <div className="cadre-zoom aspect-square w-full bg-white p-2">
         {produit.photos?.[0] && !imgError ? (
           <img
-            src={produit.photos[0]}
+            src={photo(produit.photos[0], LARGEUR.carte)}
             alt={produit.nom}
             onError={() => setImgError(true)}
             className="h-full w-full object-contain"

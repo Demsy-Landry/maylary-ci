@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { photo, LARGEUR } from '@/lib/photo';
 
 export default function ImageWithFallback({
   src,
@@ -8,6 +9,7 @@ export default function ImageWithFallback({
   className,
   fallbackClassName,
   prioritaire = false,
+  largeur = LARGEUR.carte,
 }: {
   src: string | null | undefined;
   alt: string;
@@ -18,6 +20,8 @@ export default function ImageWithFallback({
    * sur un rayon de quarante-huit articles, quarante-huit photos qui partent
    * en même temps se disputent la ligne et retardent tout le reste. */
   prioritaire?: boolean;
+  /* Largeur demandée au CDN du fournisseur. Voir `LARGEUR` dans lib/photo. */
+  largeur?: number;
 }) {
   const [error, setError] = useState(false);
 
@@ -35,7 +39,7 @@ export default function ImageWithFallback({
    * qui évite les petits blocages au défilement sur un téléphone modeste. */
   return (
     <img
-      src={src}
+      src={photo(src, largeur)}
       alt={alt}
       onError={() => setError(true)}
       className={className}

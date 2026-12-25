@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { photo, LARGEUR } from '@/lib/photo';
 import {
   supabase,
   EDGE_FUNCTIONS_URL,
@@ -353,7 +354,7 @@ function ResultCard({
     <Card className="overflow-hidden py-0">
       {produit.photo ? (
         <img
-          src={produit.photo}
+          src={photo(produit.photo, LARGEUR.carte)}
           alt={produit.nom}
           className="h-40 w-full object-cover"
           loading="lazy"
