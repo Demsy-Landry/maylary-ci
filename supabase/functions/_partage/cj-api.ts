@@ -214,7 +214,31 @@ export async function obtenirOptionsFretLotCj(
   token: string,
   paysDestination: string,
 ): Promise<FretReel[]> {
-  if (lignes.length === 0) return [];
+  return (await obtenirOptionsFretLotCjDetaille(lignes, token, paysDestination)).options;
+}
+
+/**
+ * Même cotation, mais en distinguant DEUX situations que la liste vide
+ * confondait.
+ *
+ * « Aucun transporteur n'accepte ce panier » est un refus : le fournisseur a
+ * répondu, et il faut le dire au client avant qu'il paie.
+ *
+ * « Le fournisseur n'a pas pu répondre » n'est pas un refus : accès API coupé,
+ * jeton rejeté, panne. Le panier est parfaitement expédiable ; c'est NOUS qui
+ * sommes aveugles. Le constater le 25 décembre a coûté cher : CJ avait
+ * désactivé l'accès API (code 1600014) et la caisse annonçait aux clients que
+ * leur panier n'était pas expédiable.
+ *
+ * Le fournisseur répond HTTP 200 même quand il refuse : c'est `result` et
+ * `code` dans le corps qu'il faut lire, pas le code HTTP.
+ */
+export async function obtenirOptionsFretLotCjDetaille(
+  lignes: { vid: string; quantite: number }[],
+  token: string,
+  paysDestination: string,
+): Promise<{ options: FretReel[]; fournisseurMuet: boolean; message: string | null }> {
+  if (lignes.length === 0) return { options: [], fournisseurMuet: false, message: null };
   try {
     const res = await fetch(`${CJ_BASE_URL}/logistic/freightCalculate`, {
       method: 'POST',
@@ -226,18 +250,34 @@ export async function obtenirOptionsFretLotCj(
       }),
     });
     const data = await res.json().catch(() => null);
+
+    /* Le fournisseur signale lui-même qu'il n'a pas traité la demande. */
+    if (!res.ok || data === null || data?.result === false || (data?.code !== undefined && data.code !== 200)) {
+      return {
+        options: [],
+        fournisseurMuet: true,
+        message: data?.message ? String(data.message) : `HTTP ${res.status}`,
+      };
+    }
+
     const brutes = Array.isArray(data?.data) ? (data.data as Record<string, unknown>[]) : [];
 
-    return brutes
-      .map((o) => ({
-        prix_usd: Number(o.logisticPrice),
-        transporteur: String(o.logisticName ?? 'CJ Dropshipping'),
-        delai: o.logisticAging ? String(o.logisticAging) : null,
-      }))
-      .filter((o) => Number.isFinite(o.prix_usd) && o.prix_usd > 0)
-      .sort((a, b) => a.prix_usd - b.prix_usd);
-  } catch {
-    return [];
+    return {
+      options: brutes
+        .map((o) => ({
+          prix_usd: Number(o.logisticPrice),
+          transporteur: String(o.logisticName ?? 'CJ Dropshipping'),
+          delai: o.logisticAging ? String(o.logisticAging) : null,
+        }))
+        .filter((o) => Number.isFinite(o.prix_usd) && o.prix_usd > 0)
+        .sort((a, b) => a.prix_usd - b.prix_usd),
+      fournisseurMuet: false,
+      message: null,
+    };
+  } catch (erreur) {
+    /* Réseau coupé, DNS, délai dépassé : le fournisseur n'a pas répondu. Ce
+     * n'est pas un refus de transporteur. */
+    return { options: [], fournisseurMuet: true, message: String(erreur) };
   }
 }
 

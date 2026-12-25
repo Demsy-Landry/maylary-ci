@@ -27,7 +27,12 @@
  * Tout est annoncé avant le paiement. Un montant présenté puis modifié détruit
  * la confiance, même à la baisse.
  */import { createClient } from 'npm:@supabase/supabase-js@2';
-import { getCjAccessToken, obtenirOptionsFretLotCj, pause } from '../_partage/cj-api.ts';
+import {
+  getCjAccessToken,
+  obtenirOptionsFretLotCj,
+  obtenirOptionsFretLotCjDetaille,
+  pause,
+} from '../_partage/cj-api.ts';
 import { servirAvecCors } from '../_partage/cors.ts';
 
 // Les en-têtes d'autorisation sont posés par `servirAvecCors`, qui
@@ -185,7 +190,38 @@ servirAvecCors(async (req: Request) => {
     const fretInclusDansPrix = parametres.fret_inclus_dans_prix !== false;
     const enFcfa = (usd: number) => Math.round(usd * taux * (1 + margeFret));
 
-    const options = await obtenirOptionsFretLotCj(aExpedier, token, pays);
+    const cotation = await obtenirOptionsFretLotCjDetaille(aExpedier, token, pays);
+    const options = cotation.options;
+
+    /*
+     * LE FOURNISSEUR N'A PAS RÉPONDU — ce n'est pas un refus de transporteur.
+     *
+     * Ce cas se confondait avec le refus, parce que les deux donnaient une
+     * liste vide. Conséquence constatée le 25 décembre : CJ avait désactivé
+     * notre accès API (code 1600014) et la caisse annonçait aux clients que
+     * leur panier n'était pas expédiable — alors qu'il l'était parfaitement.
+     *
+     * On applique donc la même règle que lorsque le jeton manque, quelques
+     * lignes plus haut : la vente n'est pas bloquée, aucun transport n'est
+     * facturé, et le motif dit la vérité pour qu'on puisse agir.
+     */
+    if (cotation.fournisseurMuet) {
+      console.log(
+        JSON.stringify({ requestId, blocage: 'fournisseur_muet', message: cotation.message }),
+      );
+      return reponse(
+        {
+          success: true,
+          expediable: true,
+          remise_fcfa: 0,
+          options: [],
+          motif: 'fournisseur_injoignable',
+          articles_groupes: aExpedier.length,
+          articles_en_groupage: enGroupage.length,
+        },
+        200,
+      );
+    }
 
     // Aucune option n'est un refus explicite, pas une panne : le fournisseur a
     // répondu, mais aucun transporteur n'accepte ce mélange de marchandises.
