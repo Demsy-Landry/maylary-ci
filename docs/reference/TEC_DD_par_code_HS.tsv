@@ -37,54 +37,54 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 0106.41.00.00	-- Abeilles	u	5.00	1	actif
 0106.49.00.00	-- Autres	u	10.00	2	actif
 0106.90.00.00	- Autres	u	10.00	2	actif
-0201.10.00.00	- En carcasses ou demi-carcasses	kg	35.00	4	actif
-0201.20.00.00	- Autres morceaux non désossés	kg	35.00	4	actif
-0201.30.00.00	- Désossées Viandes des animaux de l'espèce bovine, congelées.	kg	35.00	4	actif
+0201.10.00.00	- En carcasses ou demi-carcasses	kg	20.00	3	actif
+0201.20.00.00	- Autres morceaux non désossés	kg	20.00	3	actif
+0201.30.00.00	- Désossées Viandes des animaux de l'espèce bovine, congelées.	kg	20.00	3	actif
 0202.10.00.00	- En carcasses ou demi-carcasses	kg	35.00	4	actif
 0202.20.00.00	- Autres morceaux non désossés	kg	35.00	4	actif
 0202.30.00.00	- Désossées Viandes des animaux de l'espèce porcine, fraîches, réfrigérées ou congelées. - Fraîches ou réfrigérées :	kg	35.00	4	actif
-0203.11.00.00	-- En carcasses ou demi-carcasses	kg	35.00	4	actif
-0203.12.00.00	-- Jambons, épaules et leurs morceaux, non désossés	kg	35.00	4	actif
-0203.19.00.00	-- Autres - Congelées :	kg	35.00	4	actif
+0203.11.00.00	-- En carcasses ou demi-carcasses	kg	20.00	3	actif
+0203.12.00.00	-- Jambons, épaules et leurs morceaux, non désossés	kg	20.00	3	actif
+0203.19.00.00	-- Autres - Congelées :	kg	20.00	3	actif
 0203.21.00.00	-- En carcasses ou demi-carcasses	kg	35.00	4	actif
 0203.22.00.00	-- Jambons, épaules et leurs morceaux, non désossés	kg	35.00	4	actif
 0203.29.00.00	-- Autres Viandes des animaux des espèces ovine ou caprine, fraîches, réfrigérées ou congelées.	kg	35.00	4	actif
-0204.10.00.00	- Carcasses et demi-carcasses d'agneau, fraîches ou réfrigérées - Autres viandes des animaux de l'espèce ovine, fraîches ou réfrigérées :	kg	35.00	4	actif
-0204.21.00.00	-- En carcasses ou demi-carcasses	kg	35.00	4	actif
-0204.22.00.00	-- En autres morceaux non désossés	kg	35.00	4	actif
-0204.23.00.00	-- Désossées	kg	35.00	4	actif
+0204.10.00.00	- Carcasses et demi-carcasses d'agneau, fraîches ou réfrigérées - Autres viandes des animaux de l'espèce ovine, fraîches ou réfrigérées :	kg	20.00	3	actif
+0204.21.00.00	-- En carcasses ou demi-carcasses	kg	20.00	3	actif
+0204.22.00.00	-- En autres morceaux non désossés	kg	20.00	3	actif
+0204.23.00.00	-- Désossées	kg	20.00	3	actif
 0204.30.00.00	- Carcasses et demi-carcasses d'agneau	kg	35.00	4	actif
 0204.41.00.00	-- En carcasses ou demi-carcasses	kg	35.00	4	actif
 0204.42.00.00	-- En autres morceaux non désossés	kg	35.00	4	actif
 0204.43.00.00	-- Désossées	kg	35.00	4	actif
 0204.50.00.00	- Viandes des animaux de l'espèce caprine	kg	35.00	4	actif
 0205.00.00.00	Viandes des animaux des espèces chevaline, asine ou mulassière, fraîches, réfrigérées ou congelées. Abats comestibles des animaux des espèces bovine, porcine, ovine, caprine, chevaline, asine ou mulassière, frais, réfrigérés ou congelés.	kg	20.00	3	actif
-0206.10.00.00	- De l'espèce bovine, frais ou réfrigérés - De l'espèce bovine, congelés :	kg	35.00	4	actif
+0206.10.00.00	- De l'espèce bovine, frais ou réfrigérés - De l'espèce bovine, congelés :	kg	20.00	3	actif
 0206.21.00.00	-- Langues	kg	35.00	4	actif
 0206.22.00.00	-- Foies	kg	35.00	4	actif
 0206.29.00.00	-- Autres	kg	35.00	4	actif
-0206.30.00.00	- De l'espèce porcine, frais ou réfrigérés - De l'espèce porcine, congelés :	kg	35.00	4	actif
+0206.30.00.00	- De l'espèce porcine, frais ou réfrigérés - De l'espèce porcine, congelés :	kg	20.00	3	actif
 0206.41.00.00	-- Foies	kg	35.00	4	actif
 0206.49.00.00	-- Autres	kg	35.00	4	actif
-0206.80.00.00	- Autres, frais ou réfrigérés	kg	35.00	4	actif
+0206.80.00.00	- Autres, frais ou réfrigérés	kg	20.00	3	actif
 0206.90.00.00	- Autres, congelés Viandes et abats comestibles, frais, réfrigérés ou congelés, des volailles du n° 01.05. - De volailles de l'espèce Gallus domesticus :	kg	35.00	4	actif
-0207.11.00.00	-- Non découpés en morceaux, frais ou réfrigérés	kg	35.00	4	actif
+0207.11.00.00	-- Non découpés en morceaux, frais ou réfrigérés	kg	20.00	3	actif
 0207.12.00.00	-- Non découpés en morceaux, congelés	kg	35.00	4	actif
-0207.13.00.00	-- Morceaux et abats, frais ou réfrigérés	kg	35.00	4	actif
+0207.13.00.00	-- Morceaux et abats, frais ou réfrigérés	kg	20.00	3	actif
 0207.14.00.00	-- Morceaux et abats, congelés - De dindes et dindons :	kg	35.00	4	actif
-0207.24.00.00	-- Non découpés en morceaux, frais ou réfrigérés	kg	35.00	4	actif
+0207.24.00.00	-- Non découpés en morceaux, frais ou réfrigérés	kg	20.00	3	actif
 0207.25.00.00	-- Non découpés en morceaux, congelés	kg	35.00	4	actif
-0207.26.00.00	-- Morceaux et abats, frais ou réfrigérés	kg	35.00	4	actif
+0207.26.00.00	-- Morceaux et abats, frais ou réfrigérés	kg	20.00	3	actif
 0207.27.00.00	-- Morceaux et abats, congelés - De canards :	kg	35.00	4	actif
-0207.41.00.00	-- Non découpés en morceaux, frais ou réfrigérés	kg	35.00	4	actif
+0207.41.00.00	-- Non découpés en morceaux, frais ou réfrigérés	kg	20.00	3	actif
 0207.42.00.00	-- Non découpés en morceaux, congelés	kg	35.00	4	actif
-0207.43.00.00	-- Foies gras, frais ou réfrigérés	kg	35.00	4	actif
-0207.44.00.00	-- Autres, frais ou réfrigérés	kg	35.00	4	actif
+0207.43.00.00	-- Foies gras, frais ou réfrigérés	kg	20.00	3	actif
+0207.44.00.00	-- Autres, frais ou réfrigérés	kg	20.00	3	actif
 0207.45.00.00	-- Autres, congelés	kg	35.00	4	actif
-0207.51.00.00	-- Non découpés en morceaux, frais ou réfrigérés kg	kg	35.00	4	actif
+0207.51.00.00	-- Non découpés en morceaux, frais ou réfrigérés kg	kg	20.00	3	actif
 0207.52.00.00	-- Non découpés en morceaux, congelés kg	kg	35.00	4	actif
-0207.53.00.00	-- Foies gras, frais ou réfrigérés kg	kg	35.00	4	actif
-0207.54.00.00	-- Autres, frais ou réfrigérés kg	kg	35.00	4	actif
+0207.53.00.00	-- Foies gras, frais ou réfrigérés kg	kg	20.00	3	actif
+0207.54.00.00	-- Autres, frais ou réfrigérés kg	kg	20.00	3	actif
 0207.55.00.00	-- Autres, congelés kg	kg	35.00	4	actif
 0207.60.00.00	- De pintades kg Autres viandes et abats comestibles, frais, réfrigérés ou congelés.	kg	35.00	4	actif
 0208.10.00.00	- De lapins ou de lièvres kg	kg	20.00	3	actif
@@ -359,7 +359,7 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 0403.90.11.00	--- En poudre	kg	5.00	1	actif
 0403.90.19.00	--- Autres	kg	5.00	1	actif
 0403.90.91.00	--- En poudre	kg	10.00	2	actif
-0403.90.99.00	--- Autres Lactosérum, même concentré ou additionné de sucre ou d'autres édulcorants; produits consistant en composants naturels du lait, même additionnés de sucre ou d'autres édulcorants, non dénommés ni compris ailleurs.	kg	20.00	3	actif
+0403.90.99.00	--- Autres Lactosérum, même concentré ou additionné de sucre ou d'autres édulcorants; produits consistant en composants naturels du lait, même additionnés de sucre ou d'autres édulcorants, non dénommés ni compris ailleurs.	kg	35.00	4	actif
 0404.10.00.00	- Lactosérum, modifié ou non, même concentré ou additionné de sucre ou d'autres édulcorants	kg	5.00	1	actif
 0404.90.00.00	- Autres Beurre et autres matières grasses provenant du lait; pâtes à tartiner laitières.	kg	20.00	3	actif
 0405.10.00.00	- Beurre	kg	20.00	3	actif
@@ -808,7 +808,7 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 1509.40.90.00	-- Autres : - Autres :	kg	20.00	3	actif
 1509.90.10.00	-- Conditionnées pour la vente au détail en emballages immédiats d'un contenu net inférieur ou égal à 5 litres	kg	20.00	3	actif
 1509.90.90.00	-- Autres Autres huiles et leurs fractions, obtenues exclusivement à partir d'olives, même raffinées, mais non chimiquement modifiées et mélanges de ces huiles ou fractions avec des huiles ou fractions du n° 15.09.	kg	20.00	3	actif
-1510.10.00.00	- Huile de grignons d'olive brute - Autres :	kg	20.00	3	actif
+1510.10.00.00	- Huile de grignons d'olive brute - Autres :	kg	10.00	2	actif
 1510.90.10.00	-- Conditionnées pour la vente au détail en emballages immédiats d'un contenu net inférieur ou égal à 5 litres	kg	20.00	3	actif
 1510.90.90.00	-- Autres Huile de palme et ses fractions, même raffinées, mais non chimiquement modifiées.	kg	20.00	3	actif
 1511.10.00.00	- Huile brute - Autres :	kg	10.00	2	actif
@@ -943,10 +943,10 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 1901.90.40.00	-- Préparations en poudre contenant des extraits de malt, pour la fabrication de boissons, en emballages de 25kg ou plus	kg	10.00	2	actif
 1901.90.91.00	--- Préparations alimentaires à base des produits de manioc du n° 11.06 (y compris le "Gari" et à l'exclusion des produits du n° 19.03) kg	kg	20.00	3	actif
 1901.90.99.00	--- Autres kg Pâtes alimentaires, même cuites ou farcies (de viande ou d'autres substances) ou bien autrement préparées, telles que spaghetti, macaroni, nouilles, lasagnes, gnocchi, ravioli, cannelloni; couscous, même préparé. - Pâtes alimentaires non cuites ni farcies ni autrement préparées :	kg	20.00	3	actif
-1902.11.00.00	-- Contenant des (cid:3)ufs kg	kg	20.00	3	actif
-1902.19.00.00	-- Autres kg	kg	20.00	3	actif
-1902.20.00.00	- Pâtes alimentaires farcies (même cuites ou autrement préparées) kg	kg	20.00	3	actif
-1902.30.00.00	- Autres pâtes alimentaires kg	kg	20.00	3	actif
+1902.11.00.00	-- Contenant des (cid:3)ufs kg	kg	35.00	4	actif
+1902.19.00.00	-- Autres kg	kg	35.00	4	actif
+1902.20.00.00	- Pâtes alimentaires farcies (même cuites ou autrement préparées) kg	kg	35.00	4	actif
+1902.30.00.00	- Autres pâtes alimentaires kg	kg	35.00	4	actif
 1902.40.00.00	- Couscous kg	kg	20.00	3	actif
 1903.00.00.00	Tapioca et ses succédanés préparés à partir de fécules, sous forme de flocons, grumeaux, grains perlés, criblures ou formes similaires. kg Produits à base de céréales obtenus par soufflage ou grillage («corn flakes», par exemple); céréales (autres que le maïs) en grains ou sous forme de flocons ou d'autres grains travaillés (à l'exception de la farine, du gruau et de la semoule), précuites ou autrement préparées, non dénommées ni comprises ailleurs.	kg	20.00	3	actif
 1904.10.00.00	- Produits à base de céréales obtenus par soufflage ou grillage kg - Préparations alimentaires obtenues à partir de flocons de céréales non grillés ou de mélanges de flocons de céréales non grillés et de flocons de céréales grillés ou de céréales soufflées :	kg	20.00	3	actif
@@ -1000,45 +1000,45 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 2008.97.00.00	-- Mélanges	kg	20.00	3	actif
 2008.99.00.00	-- Autres Jus de fruits (y compris les moûts de raisin et l'eau de noix de coco) ou de légumes, non fermentés, sans addition d'alcool, avec ou sans addition de sucre ou d'autres édulcorants. - Jus d'orange : -- Congelés :	kg	20.00	3	actif
 2009.11.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.11.90.00	--- Autres -- Non congelés, d'une valeur Brix n'excédant pas 20 :	kg	20.00	3	actif
+2009.11.90.00	--- Autres -- Non congelés, d'une valeur Brix n'excédant pas 20 :	kg	35.00	4	actif
 2009.12.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.12.90.00	--- Autres -- Autres :	kg	20.00	3	actif
+2009.12.90.00	--- Autres -- Autres :	kg	35.00	4	actif
 2009.19.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.19.90.00	--- Autres - Jus de pamplemousse; jus de pomelo : -- D'une valeur Brix n'excédant pas 20 :	kg	20.00	3	actif
+2009.19.90.00	--- Autres - Jus de pamplemousse; jus de pomelo : -- D'une valeur Brix n'excédant pas 20 :	kg	35.00	4	actif
 2009.21.10.00	--- Concentrés, présentés en emballages de 25	kg	10.00	2	actif
-2009.21.90.00	--- Autres -- Autres :	kg	20.00	3	actif
+2009.21.90.00	--- Autres -- Autres :	kg	35.00	4	actif
 2009.29.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.29.90.00	--- Autres - Jus de tout autre agrume : -- D'une valeur Brix n'excédant pas 20 :	kg	20.00	3	actif
+2009.29.90.00	--- Autres - Jus de tout autre agrume : -- D'une valeur Brix n'excédant pas 20 :	kg	35.00	4	actif
 2009.31.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.31.90.00	--- Autres -- Autres :	kg	20.00	3	actif
+2009.31.90.00	--- Autres -- Autres :	kg	35.00	4	actif
 2009.39.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.39.90.00	--- Autres - Jus d'ananas : -- D'une valeur Brix n'excédant pas 20 :	kg	20.00	3	actif
+2009.39.90.00	--- Autres - Jus d'ananas : -- D'une valeur Brix n'excédant pas 20 :	kg	35.00	4	actif
 2009.41.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.41.90.00	--- Autres -- Autres :	kg	20.00	3	actif
+2009.41.90.00	--- Autres -- Autres :	kg	35.00	4	actif
 2009.49.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.49.90.00	--- Autres - Jus de tomate :	kg	20.00	3	actif
+2009.49.90.00	--- Autres - Jus de tomate :	kg	35.00	4	actif
 2009.50.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.50.90.00	--- Autres - Jus de raisin (y compris les moûts de raisin) : -- D'une valeur Brix n'excédant pas 30 :	kg	20.00	3	actif
+2009.50.90.00	--- Autres - Jus de raisin (y compris les moûts de raisin) : -- D'une valeur Brix n'excédant pas 30 :	kg	35.00	4	actif
 2009.61.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.61.90.00	--- Autres -- Autres :	kg	20.00	3	actif
+2009.61.90.00	--- Autres -- Autres :	kg	35.00	4	actif
 2009.69.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
 2009.69.90.00	--- Autres - Jus de pomme : -- D'une valeur Brix n'excédant pas 20 :	kg	20.00	3	actif
 2009.71.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.71.90.00	--- Autres -- Autres :	kg	20.00	3	actif
+2009.71.90.00	--- Autres -- Autres :	kg	35.00	4	actif
 2009.79.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.79.90.00	--- Autres - Jus de tout autre fruit ou légume :	kg	20.00	3	actif
+2009.79.90.00	--- Autres - Jus de tout autre fruit ou légume :	kg	35.00	4	actif
 2009.81.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
 2009.81.90.00	--- Autres -- Autres : --- Jus de goyaves :	kg	20.00	3	actif
 2009.89.11.00	---- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.89.19.00	---- Autres --- Jus de Tamarin :	kg	20.00	3	actif
+2009.89.19.00	---- Autres --- Jus de Tamarin :	kg	35.00	4	actif
 2009.89.21.00	---- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.89.29.00	---- Autres --- Jus de mangues :	kg	20.00	3	actif
+2009.89.29.00	---- Autres --- Jus de mangues :	kg	35.00	4	actif
 2009.89.31.00	---- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.89.39.00	---- Autres --- Autres :	kg	20.00	3	actif
+2009.89.39.00	---- Autres --- Autres :	kg	35.00	4	actif
 2009.89.91.00	---- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.89.99.00	---- Autres - Mélanges de jus :	kg	20.00	3	actif
+2009.89.99.00	---- Autres - Mélanges de jus :	kg	35.00	4	actif
 2009.90.10.00	--- Concentrés, présentés en emballages de 25 Kg ou plus destinés à l'industrie	kg	10.00	2	actif
-2009.90.90.00	--- Autres	kg	20.00	3	actif
+2009.90.90.00	--- Autres	kg	35.00	4	actif
 2101.11.00.00	-- Extraits, essences et concentrés	kg	10.00	2	actif
 2101.12.00.00	-- Préparations à base d'extraits, essences ou concentrés ou à base de café	kg	20.00	3	actif
 2101.20.00.00	- Extraits, essences et concentrés de thé ou de maté et préparations à base de ces extraits, essences ou concentrés ou à base de thé ou de maté	kg	10.00	2	actif
@@ -1050,10 +1050,10 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 2103.20.00.00	- «Tomato-ketchup» et autres sauces tomates	kg	35.00	4	actif
 2103.30.00.00	- Farine de moutarde et moutarde préparée - Autres :	kg	20.00	3	actif
 2103.90.10.00	-- Sauce de poisson (cid:7)(cid:7)Nuoc-Mam'' -- Autres:	kg	20.00	3	actif
-2103.90.91.00	--- Assaisonnements et condiments en poudre en emballages de 25kg ou plus	kg	20.00	3	actif
-2103.90.99.00	--- Autres Préparations pour soupes, potages ou bouillons; soupes, potages ou bouillons préparés; préparations alimentaires composites homogénéisées. - Préparations pour soupes, potages ou bouillons; soupes, potages ou bouillons préparés :	kg	20.00	3	actif
-2104.10.10.00	-- Préparations présentées sous formes de tablettes, de pains ou de cubes	kg	20.00	3	actif
-2104.10.90.00	-- Autres	kg	20.00	3	actif
+2103.90.91.00	--- Assaisonnements et condiments en poudre en emballages de 25kg ou plus	kg	35.00	4	actif
+2103.90.99.00	--- Autres Préparations pour soupes, potages ou bouillons; soupes, potages ou bouillons préparés; préparations alimentaires composites homogénéisées. - Préparations pour soupes, potages ou bouillons; soupes, potages ou bouillons préparés :	kg	35.00	4	actif
+2104.10.10.00	-- Préparations présentées sous formes de tablettes, de pains ou de cubes	kg	35.00	4	actif
+2104.10.90.00	-- Autres	kg	35.00	4	actif
 2104.20.00.00	- Préparations alimentaires composites homogénéisées	kg	20.00	3	actif
 2105.00.00.00	Glaces de consommation, même contenant du cacao. Préparations alimentaires non dénommées ni comprises ailleurs. - Concentrats de protéines et substances protéiques texturées :	kg	20.00	3	actif
 2106.10.10.00	-- Concentrats de protéines	kg	5.00	1	actif
@@ -1069,10 +1069,10 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 2201.10.10.00	-- Eaux minérales	l	35.00	4	actif
 2201.10.20.00	-- Eaux gazéifiées	l	35.00	4	actif
 2201.90.00.00	- Autres Eaux, y compris les eaux minérales et les eaux gazéifiées, additionnées de sucre ou d'autres édulcorants ou aromatisées, et autres boissons non alcooliques, à l'exclusion des jus de fruits ou de légumes du n° 20.09.	l	35.00	4	actif
-2202.10.00.00	- Eaux, y compris les eaux minérales et les eaux gazéifiées, additionnées de sucre ou d'autres édulcorants ou aromatisées - Autres :	l	20.00	3	actif
-2202.91.00.00	-- Bière sans alcool -- Autres :	1	20.00	3	a_verifier
-2202.99.10.00	--- Boissons contenant une forte dose de caféine de type (cid:7) (cid:7)boissons énergisantes''	l	20.00	3	actif
-2202.99.90.00	--- Autres Bières de malt.	l	20.00	3	actif
+2202.10.00.00	- Eaux, y compris les eaux minérales et les eaux gazéifiées, additionnées de sucre ou d'autres édulcorants ou aromatisées - Autres :	l	35.00	4	actif
+2202.91.00.00	-- Bière sans alcool -- Autres :	1	35.00	4	a_verifier
+2202.99.10.00	--- Boissons contenant une forte dose de caféine de type (cid:7) (cid:7)boissons énergisantes''	l	35.00	4	actif
+2202.99.90.00	--- Autres Bières de malt.	l	35.00	4	actif
 2203.00.10.00	- Présentées en récipients d'une contenance égale ou inférieure à 50 cl	l	20.00	3	actif
 2203.00.90.00	- Autres	l	20.00	3	actif
 2204.10.00.00	- Vins mousseux - Autres vins; moûts de raisin dont la fermentation a été empêchée ou arrêtée par addition d'alcool :	l	20.00	3	actif
@@ -1192,7 +1192,7 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 2522.30.00.00	- Chaux hydraulique Ciments hydrauliques (y compris les ciments non pulvérisés dits «clinkers»), même colorés.	kg	20.00	3	actif
 2523.10.00.00	- Ciments non pulvérisés dits «clinkers» - Ciments Portland :	kg	10.00	2	actif
 2523.21.00.00	-- Ciments blancs, même colorés artificiellement	kg	20.00	3	actif
-2523.29.00.00	-- Autres	kg	20.00	3	actif
+2523.29.00.00	-- Autres	kg	35.00	4	actif
 2523.30.00.00	- Ciments alumineux	kg	20.00	3	actif
 2523.90.00.00	- Autres ciments hydrauliques	kg	20.00	3	actif
 2524.10.00.00	- Crocidolite kg	kg	10.00	2	actif
@@ -1828,7 +1828,7 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 2933.29.00.00	-- Autres - Composés dont la structure comporte un cycle pyridine (hydrogéné ou non) non condensé :	kg	5.00	1	actif
 2933.31.00.00	-- Pyridine et ses sels	kg	5.00	1	actif
 2933.32.00.00	-- Pipéridine et ses sels	kg	5.00	1	actif
-2933.33.00.00	-- Alfentanil (DCI), aniléridine (DCI), bézitramide (DCI), bromazépam (DCI), carfentanil (DCI), cétobémidone (DCI), difénoxine (DCI), diphénoxylate (DCI), dipipanone (DCI), fentanyl (DCI), méthylphénidate (DCI), pentazocine (DCI), péthidine (DCI), péthidine (DCI) intermédiaire A, phencyclidine (DCI) (PCP), phénopéridine (DCI), pipradrol (DCI), piritramide (DCI), propiram (DCI), remifentanil	k	5.00	1	a_verifier
+2933.33.00.00	-- Alfentanil (DCI), aniléridine (DCI), bézitramide (DCI), bromazépam (DCI), carfentanil (DCI), cétobémidone (DCI), difénoxine (DCI), diphénoxylate (DCI), dipipanone (DCI), fentanyl (DCI), méthylphénidate (DCI), pentazocine (DCI), péthidine (DCI), péthidine (DCI) intermédiaire A, phencyclidine (DCI) (PCP), phénopéridine (DCI), pipradrol (DCI), piritramide (DCI), propiram (DCI), remifentanil	kg	5.00	1	a_verifier
 2933.34.00.00	-- Autres fentanyls et leurs dérivés	kg	5.00	1	actif
 2933.35.00.00	-- Quinuclidin-3-ol	kg	5.00	1	actif
 2933.36.00.00	-- 4-Anilino-N-phénéthylpipéridine (ANPP)	kg	5.00	1	actif
@@ -2014,18 +2014,18 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 3207.40.00.00	- Frittes et autres verres, sous forme de poudre, de grenailles, de lamelles ou de flocons Peintures et vernis à base de polymères	kg	5.00	1	actif
 3208.10.00.00	- A base de polyesters - A base de polymères acryliques ou vinyliques :	kg	20.00	3	actif
 3208.20.10.00	-- Vernis	kg	20.00	3	actif
-3208.20.20.00	-- Peintures	kg	20.00	3	actif
-3208.20.90.00	-- Solutions définies à la note 4 du présent chapitre - Autres :	kg	20.00	3	actif
-3208.90.10.00	-- Vernis -- Peintures :	kg	20.00	3	actif
-3208.90.21.00	--- Peintures sèches en poudre	kg	20.00	3	actif
-3208.90.29.00	--- Autres	kg	20.00	3	actif
-3208.90.90.00	-- Solutions définies à la note 4 du présent chapitre	kg	20.00	3	actif
-3209.10.10.00	-- Vernis	kg	20.00	3	actif
-3209.10.20.00	-- Peintures - Autres :	kg	20.00	3	actif
-3209.90.10.00	-- Vernis	kg	20.00	3	actif
-3209.90.20.00	-- Peintures Autres peintures et vernis; pigments à l'eau préparés des types utilisés pour le finissage des cuirs.	kg	20.00	3	actif
-3210.00.10.00	- Vernis	kg	20.00	3	actif
-3210.00.20.00	- Peintures	kg	20.00	3	actif
+3208.20.20.00	-- Peintures	kg	35.00	4	actif
+3208.20.90.00	-- Solutions définies à la note 4 du présent chapitre - Autres :	kg	35.00	4	actif
+3208.90.10.00	-- Vernis -- Peintures :	kg	35.00	4	actif
+3208.90.21.00	--- Peintures sèches en poudre	kg	35.00	4	actif
+3208.90.29.00	--- Autres	kg	35.00	4	actif
+3208.90.90.00	-- Solutions définies à la note 4 du présent chapitre	kg	35.00	4	actif
+3209.10.10.00	-- Vernis	kg	35.00	4	actif
+3209.10.20.00	-- Peintures - Autres :	kg	35.00	4	actif
+3209.90.10.00	-- Vernis	kg	35.00	4	actif
+3209.90.20.00	-- Peintures Autres peintures et vernis; pigments à l'eau préparés des types utilisés pour le finissage des cuirs.	kg	35.00	4	actif
+3210.00.10.00	- Vernis	kg	35.00	4	actif
+3210.00.20.00	- Peintures	kg	35.00	4	actif
 3210.00.90.00	- Autres :	kg	20.00	3	actif
 3211.00.00.00	Siccatifs préparés. Pigments (y compris les poudres et flocons métalliques) dispersés dans des milieux non aqueux, sous forme de liquide ou de pâte, des types utilisés pour la fabrication de peintures; feuilles pour le marquage au fer; teintures et autres matières colorantes présentées dans des formes ou emballages pour la vente au détail.	kg	10.00	2	actif
 3212.10.00.00	- Feuilles pour le marquage au fer	kg	10.00	2	actif
@@ -4040,7 +4040,7 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 7112.99.00.00	-- Autres III.- BIJOUTERIE, JOAILLERIE ET AUTRES OUVRAGES Articles de bijouterie ou de joaillerie et leurs parties, en métaux précieux ou en plaqués ou doublés de métaux précieux. - En métaux précieux, même revêtus, plaqués ou doublés de métaux précieux :	kg	10.00	2	actif
 7113.11.00.00	-- En argent, même revêtu, plaqué ou doublé d'autres métaux précieux	kg	20.00	3	actif
 7113.19.00.00	-- En autres métaux précieux, même revêtus, plaqués ou doublés de métaux précieux	kg	20.00	3	actif
-7113.20.00.00	- En plaqués ou doublés de métaux précieux sur métaux communs	K	20.00	3	a_verifier
+7113.20.00.00	- En plaqués ou doublés de métaux précieux sur métaux communs	kg	20.00	3	a_verifier
 7114.11.00.00	-- En argent, même revêtu, plaqué ou doublé d'autres métaux précieux	kg	20.00	3	actif
 7114.19.00.00	-- En autres métaux précieux, même revêtus, plaqués ou doublés de métaux précieux	kg	20.00	3	actif
 7114.20.00.00	- En plaqués ou doublés de métaux précieux sur métaux communs Autres ouvrages en métaux précieux ou en plaqués ou doublés de métaux précieux.	kg	20.00	3	actif
@@ -4147,7 +4147,7 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 7213.91.90.00	--- Autres	kg	5.00	1	actif
 7213.99.00.00	-- Autres Barres en fer ou en aciers non alliés, simplement forgées, laminées ou filées à chaud ainsi que celles ayant subi une torsion après laminage.	kg	5.00	1	actif
 7214.10.00.00	- Forgées	kg	20.00	3	actif
-7214.20.00.00	- Comportant des indentations, bourrelets	k	20.00	3	a_verifier
+7214.20.00.00	- Comportant des indentations, bourrelets	kg	20.00	3	a_verifier
 7214.30.00.00	- Autres, en aciers de décolletage - Autres :	kg	20.00	3	actif
 7214.91.00.00	-- De section transversale rectangulaire	kg	20.00	3	actif
 7214.99.00.00	-- Autres Autres barres en fer ou en aciers non alliés.	kg	20.00	3	actif
@@ -4576,14 +4576,14 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 8112.21.00.00	-- Sous forme brute; poudres	kg	5.00	1	actif
 8112.22.00.00	-- Déchets et débris	kg	5.00	1	actif
 8112.29.00.00	-- Autres - Hafnium (celtium) :	kg	20.00	3	actif
-8112.31.00.00	-- Sous forme brute; déchets et débris; poudres	kg	20.00	3	actif
+8112.31.00.00	-- Sous forme brute; déchets et débris; poudres	kg	5.00	1	actif
 8112.39.00.00	-- Autres - Rhénium :	kg	20.00	3	actif
-8112.41.00.00	-- Sous forme brute; déchets et débris; poudres	kg	20.00	3	actif
+8112.41.00.00	-- Sous forme brute; déchets et débris; poudres	kg	5.00	1	actif
 8112.49.00.00	-- Autres - Thallium :	kg	20.00	3	actif
 8112.51.00.00	-- Sous forme brute; poudres	kg	5.00	1	actif
 8112.52.00.00	-- Déchets et débris	kg	5.00	1	actif
 8112.59.00.00	-- Autres - Cadmium :	kg	20.00	3	actif
-8112.61.00.00	-- Déchets et débris	kg	20.00	3	actif
+8112.61.00.00	-- Déchets et débris	kg	5.00	1	actif
 8112.69.00.00	-- Autres - Autres :	kg	20.00	3	actif
 8112.92.00.00	-- Sous forme brute; déchets et débris; poudres	kg	5.00	1	actif
 8112.99.00.00	-- Autres	kg	20.00	3	actif
@@ -4657,7 +4657,7 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 8214.10.00.00	- Coupe-papier, ouvre-lettres, grattoirs, taille-crayons et leurs lames	kg	20.00	3	actif
 8214.20.00.00	- Outils et assortiments d'outils de manucures ou de pédicures (y compris les limes à ongles)	kg	10.00	2	actif
 8214.90.00.00	- Autres Cuillers, fourchettes, louches, écumoires, pelles à tartes, couteaux spéciaux à poisson ou à beurre, pinces à sucre et articles similaires.	kg	20.00	3	actif
-8215.10.00.00	- Assortiments contenant au moins un objet	k	20.00	3	a_verifier
+8215.10.00.00	- Assortiments contenant au moins un objet	kg	20.00	3	a_verifier
 8215.20.00.00	- Autres assortiments - Autres :	kg	20.00	3	actif
 8215.91.00.00	-- Argentés, dorés ou platinés	kg	20.00	3	actif
 8215.99.00.00	-- Autres	kg	20.00	3	actif
@@ -4845,7 +4845,7 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 8421.32.00.00	-- Convertisseurs catalytiques et filtres à particules, même combinés, pour l'épuration ou la filtration des gaz d'échappement des moteurs à allumage par étincelles ou par compression -- Autres :	u	5.00	1	actif
 8421.39.10.00	--- Filtres pour réfrigérateurs et congélateurs	u	5.00	1	actif
 8421.39.90.00	--- Autres - Parties :	u	5.00	1	actif
-8421.91.00.00	-- De centrifugeuses, y compris d'essoreuses centrifuges	k	5.00	1	a_verifier
+8421.91.00.00	-- De centrifugeuses, y compris d'essoreuses centrifuges	kg	5.00	1	a_verifier
 8421.99.00.00	-- Autres Machines à laver la vaisselle; machines et appareils servant à nettoyer ou à sécher les bouteilles ou autres récipients; machines et appareils à remplir, fermer, boucher ou étiqueter les bouteilles, boîtes, sacs ou autres contenants; machines et appareils à capsuler les bouteilles, pots, tubes et contenants analogues; autres machines et appareils à empaqueter ou à emballer les marchandises (y compris les machines et appareils à emballer sous film thermorétractable); machines et appareils à gazéifier les boissons. - Machines à laver la vaisselle :	kg	5.00	1	actif
 8422.11.00.00	-- De type ménager	u	20.00	3	actif
 8422.19.00.00	-- Autres	u	5.00	1	actif
@@ -5235,7 +5235,7 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 8481.20.00.00	- Valves pour transmissions oléohydrauliques ou pneumatiques	kg	5.00	1	actif
 8481.30.00.00	- Clapets et soupapes de retenue	kg	10.00	2	actif
 8481.40.00.00	- Soupapes de trop-plein ou de sûreté	kg	10.00	2	actif
-8481.80.00.00	- Autres articles de robinetterie et organes similaires	k	10.00	2	a_verifier
+8481.80.00.00	- Autres articles de robinetterie et organes similaires	kg	10.00	2	a_verifier
 8481.90.00.00	- Parties Roulements à billes, à galets, à rouleaux ou à aiguilles.	kg	10.00	2	actif
 8482.10.00.00	- Roulements à billes	u	10.00	2	actif
 8482.20.00.00	- Roulements à rouleaux coniques, y compris les assemblages de cônes et rouleaux coniques	u	10.00	2	actif
@@ -5432,12 +5432,12 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 8523.52.00.00	-- «Cartes intelligentes»	u	20.00	3	actif
 8523.59.00.00	-- Autres	u	20.00	3	actif
 8523.80.00.00	- Autres Modules d'affichage à écran plat, même comprenant des écrans tactiles. - Sans pilotes ni circuits de commande :	u	20.00	3	actif
-8524.11.00.00	-- A cristaux liquides	u	20.00	3	actif
-8524.12.00.00	-- A diodes émettrices de lumière organiques (OLED)	u	20.00	3	actif
-8524.19.00.00	-- Autres - Autres :	u	20.00	3	actif
-8524.91.00.00	-- A cristaux liquides	u	20.00	3	actif
-8524.92.00.00	-- A diodes émettrices de lumière organiques (OLED)	u	20.00	3	actif
-8524.99.00.00	-- Autres Appareils d'émission pour la radiodiffusion ou la télévision, même incorporant un appareil de réception ou un appareil d'enregistrement ou de reproduction du son; caméras de télévision, appareils photographiques numériques et caméscopes.	u	20.00	3	actif
+8524.11.00.00	-- A cristaux liquides	u	10.00	2	actif
+8524.12.00.00	-- A diodes émettrices de lumière organiques (OLED)	u	10.00	2	actif
+8524.19.00.00	-- Autres - Autres :	u	10.00	2	actif
+8524.91.00.00	-- A cristaux liquides	u	10.00	2	actif
+8524.92.00.00	-- A diodes émettrices de lumière organiques (OLED)	u	10.00	2	actif
+8524.99.00.00	-- Autres Appareils d'émission pour la radiodiffusion ou la télévision, même incorporant un appareil de réception ou un appareil d'enregistrement ou de reproduction du son; caméras de télévision, appareils photographiques numériques et caméscopes.	u	10.00	2	actif
 8525.50.00.00	- Appareils d'émission	u	5.00	1	actif
 8525.60.00.00	- Appareils d'émission incorporant un appareil de réception	u	5.00	1	actif
 8525.81.00.00	-- Ultrarapides, mentionnés dans la Note 1 de sous-positions du présent Chapitre	u	5.00	1	actif
@@ -5543,13 +5543,13 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 8541.21.00.00	-- A pouvoir de dissipation inférieur à 1 W	u	10.00	2	actif
 8541.29.00.00	-- Autres	u	10.00	2	actif
 8541.30.00.00	- Thyristors, diacs et triacs, autres que les dispositifs photosensibles - Dispositifs photosensibles à semi- conducteur, y compris les cellules photovoltaïques même assemblées en modules ou constituées en panneaux; diodes émettrices de lumière (LED) :	u	10.00	2	actif
-8541.41.00.00	-- Diodes émettrices de lumière (LED)	u	0.00	0	actif
+8541.41.00.00	-- Diodes émettrices de lumière (LED)	u	5.00	1	actif
 8541.42.00.00	-- Cellules photovoltaïques non assemblées en modules ni constituées en panneaux	u	0.00	0	actif
-8541.43.00.00	-- Cellules photovoltaïques assemblées en modules ou constituées en panneaux	u	10.00	2	actif
-8541.49.00.00	-- Autres - Autres dispositifs à semi-conducteur :	u	10.00	2	actif
-8541.51.00.00	-- Transducteurs à semi-conducteur	kg	5.00	1	actif
-8541.59.00.00	-- Autres	kg	5.00	1	actif
-8541.60.00.00	- Cristaux piézo-électriques montés	kg	5.00	1	actif
+8541.43.00.00	-- Cellules photovoltaïques assemblées en modules ou constituées en panneaux	u	0.00	0	actif
+8541.49.00.00	-- Autres - Autres dispositifs à semi-conducteur :	u	5.00	1	actif
+8541.51.00.00	-- Transducteurs à semi-conducteur	kg	10.00	2	actif
+8541.59.00.00	-- Autres	kg	10.00	2	actif
+8541.60.00.00	- Cristaux piézo-électriques montés	kg	10.00	2	actif
 8541.90.00.00	- Parties Circuits intégrés électroniques. - Circuits intégrés électroniques :	kg	5.00	1	actif
 8542.31.00.00	-- Processeurs et contrôleurs, même combinés avec des mémoires, des convertisseurs, des circuits logiques, des amplificateurs, des horloges, des circuits de synchronisation ou d'autres circuits	u	10.00	2	actif
 8542.32.00.00	-- Mémoires	u	10.00	2	actif
@@ -5757,9 +5757,9 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 8704.32.19.10	----- Présentés entièrement à l'état démonté ou non monté importés pour l'industrie du montage	u	5.00	1	actif
 8704.32.19.90	----- Autres	u	10.00	2	actif
 8704.32.20.00	--- Usagés - Autres, équipés à la fois, pour la propulsion, d'un moteur à piston à allumage par compression (diesel ou semi-diesel) et d'un moteur électrique : -- D'un poids en charge maximal n'excédant pas 5 tonnes : --- Neufs : ---- A benne-basculante :	u	10.00	2	actif
-8704.41.11.10	----- Présentés entièrement à l'état démonté ou non monté importés pour l'industrie du montage	u	10.00	2	actif
+8704.41.11.10	----- Présentés entièrement à l'état démonté ou non monté importés pour l'industrie du montage	u	5.00	1	actif
 8704.41.11.90	----- Autres ---- Autres :	u	10.00	2	actif
-8704.41.19.10	----- Présentés entièrement à l'état démonté ou non monté importés pour l'industrie du montage	u	10.00	2	actif
+8704.41.19.10	----- Présentés entièrement à l'état démonté ou non monté importés pour l'industrie du montage	u	5.00	1	actif
 8704.41.19.90	----- Autres	u	10.00	2	actif
 8704.41.20.00	--- Usagés -- D'un poids en charge maximal excédant 5 tonnes mais n'excédant pas 20 tonnes : --- Neufs : ---- A benne-basculante :	u	10.00	2	actif
 8704.42.11.10	----- Présentés entièrement à l'état démonté ou non monté importés pour l'industrie du montage	u	5.00	1	actif
@@ -6254,13 +6254,13 @@ code_hs	designation	unite_us	taux_dd	categorie	statut
 9405.31.00.00	-- Conçues pour être utilisées uniquement avec des sources lumineuses à diodes émettrices de lumière (LED)	kg	20.00	3	actif
 9405.39.00.00	-- Autres - Autres luminaires et appareils d'éclairage électriques :	kg	20.00	3	actif
 9405.41.00.00	-- Photovoltaïques, conçus pour être utilisés uniquement avec des sources lumineuses à diodes émettrices de lumière (LED)	kg	10.00	2	actif
-9405.42.00.00	-- Autres, conçus pour être utilisés uniquement avec des sources lumineuses à diodes émettrices de lumière (LED)	kg	10.00	2	actif
-9405.49.00.00	-- Autres - Luminaires et appareils d'éclairage non électriques :	kg	10.00	2	actif
+9405.42.00.00	-- Autres, conçus pour être utilisés uniquement avec des sources lumineuses à diodes émettrices de lumière (LED)	kg	20.00	3	actif
+9405.49.00.00	-- Autres - Luminaires et appareils d'éclairage non électriques :	kg	20.00	3	actif
 9405.50.10.00	-- Lampes-tempêtes	kg	20.00	3	actif
 9405.50.20.00	-- Lanternes à pression de pétrole	kg	20.00	3	actif
 9405.50.90.00	-- Autres - Lampes-réclames, enseignes lumineuses, plaques indicatrices lumineuses et articles similaires :	kg	20.00	3	actif
-9405.61.00.00	-- Conçus pour être utilisés uniquement avec des sources lumineuses à diodes	kg	10.00	2	actif
-9405.69.00.00	-- Autres Constructions préfabriquées.	kg	10.00	2	actif
+9405.61.00.00	-- Conçus pour être utilisés uniquement avec des sources lumineuses à diodes	kg	20.00	3	actif
+9405.69.00.00	-- Autres Constructions préfabriquées.	kg	20.00	3	actif
 9405.91.00.00	Luminaires et appareils d'éclairage : parties : En verre	kg	10.00	2	actif
 9405.92.00.00	Luminaires et appareils d'éclairage : parties : En matières plastiques	kg	10.00	2	actif
 9405.99.00.00	Luminaires et appareils d'éclairage : parties : Autres	kg	10.00	2	actif
