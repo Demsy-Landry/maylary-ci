@@ -370,7 +370,7 @@ export default function Declarant() {
 
       <main className="entree-page mx-auto max-w-screen-xl px-4 py-8 sm:px-6">
         <div className="flex items-start gap-3">
-          <ShieldCheck className="mt-1 h-6 w-6 shrink-0 text-primary" />
+          <ShieldCheck className="mt-1 h-6 w-6 shrink-0 text-primary-emphasis" />
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-extrabold text-foreground">Le Déclarant</h1>
             <p className="mt-1 max-w-prose text-sm text-muted-foreground">
@@ -442,7 +442,7 @@ export default function Declarant() {
                 {verification.trouve ? (
                   <>
                     <p className="flex items-center gap-2 font-display font-bold text-foreground">
-                      <CheckCircle2 className="h-4 w-4 text-primary" />
+                      <CheckCircle2 className="h-4 w-4 text-primary-emphasis" />
                       {verification.code_hs}
                     </p>
                     <p className="mt-1 text-sm text-foreground">{verification.designation}</p>
@@ -642,7 +642,7 @@ export default function Declarant() {
                 {classification.verifie_en_base ? (
                   <div className="rounded-md border border-primary/40 bg-primary/5 p-4">
                     <p className="flex flex-wrap items-center gap-2 font-display text-lg font-extrabold text-foreground">
-                      <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-primary-emphasis" />
                       <span className="tabular-nums">{classification.code_propose}</span>
                       <Badge variant="secondary">Vérifié au TEC</Badge>
                     </p>
@@ -1101,7 +1101,7 @@ export default function Declarant() {
                   </dl>
                   <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t pt-3">
                     <p className="font-display text-lg font-extrabold text-foreground">Total à payer</p>
-                    <p className="font-display text-2xl font-extrabold tabular-nums text-primary">
+                    <p className="font-display text-2xl font-extrabold tabular-nums text-primary-emphasis">
                       {fcfa(liquidation.total_a_payer_fcfa)}
                     </p>
                   </div>
@@ -1133,7 +1133,7 @@ export default function Declarant() {
                       <strong className="tabular-nums text-foreground">{numeroArchive}</strong>
                       <Link
                         to="/declarant/historique"
-                        className="font-medium text-primary hover:underline"
+                        className="font-medium text-primary-emphasis hover:underline"
                       >
                         Voir l'historique
                       </Link>

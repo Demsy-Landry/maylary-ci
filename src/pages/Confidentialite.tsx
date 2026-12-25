@@ -42,14 +42,14 @@ export default function Confidentialite() {
         <div className="mt-10 space-y-10">
           <section>
             <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-              <Server className="h-5 w-5 text-primary" />
+              <Server className="h-5 w-5 text-primary-emphasis" />
               Qui traite vos données
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
               Le responsable du traitement est Demsy Landry, exerçant sous le nom commercial
               Dems'Inc, à Abidjan (Côte d'Ivoire). Pour toute question ou demande relative à vos
               données :{' '}
-              <a href="mailto:yaolandry67@gmail.com" className="text-primary hover:underline">
+              <a href="mailto:yaolandry67@gmail.com" className="text-primary-emphasis hover:underline">
                 yaolandry67@gmail.com
               </a>{' '}
               ou +225 07 67 55 67 65.
@@ -58,7 +58,7 @@ export default function Confidentialite() {
 
           <section>
             <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-              <UserCheck className="h-5 w-5 text-primary" />
+              <UserCheck className="h-5 w-5 text-primary-emphasis" />
               Ce que nous collectons, et pourquoi
             </h2>
 
@@ -137,7 +137,7 @@ export default function Confidentialite() {
 
           <section>
             <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-              <Lock className="h-5 w-5 text-primary" />
+              <Lock className="h-5 w-5 text-primary-emphasis" />
               Comment vos données sont protégées
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -147,21 +147,21 @@ export default function Confidentialite() {
             </p>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
               <li className="flex gap-2">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-emphasis" />
                 <span>
                   Un visiteur non connecté ne lit <strong>aucune</strong> donnée personnelle : ni
                   profil, ni commande, ni facture, ni document.
                 </span>
               </li>
               <li className="flex gap-2">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-emphasis" />
                 <span>
                   Un client connecté ne voit que ses propres données. Vérifié avec un compte
                   ordinaire face aux commandes d'un autre client : aucune ligne visible.
                 </span>
               </li>
               <li className="flex gap-2">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-emphasis" />
                 <span>
                   Vos documents et reçus sont dans des espaces privés, sans adresse publique. Ils
                   ne s'ouvrent que par un lien signé à durée limitée : dix minutes pour un reçu de
@@ -169,14 +169,14 @@ export default function Confidentialite() {
                 </span>
               </li>
               <li className="flex gap-2">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-emphasis" />
                 <span>
                   Les échanges entre votre navigateur et nos serveurs sont chiffrés (HTTPS), sans
                   exception.
                 </span>
               </li>
               <li className="flex gap-2">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-emphasis" />
                 <span>
                   Nous n'avons jamais accès à votre mot de passe, ni à vos identifiants bancaires ou
                   Mobile Money : vous payez chez votre opérateur, pas sur notre site.
@@ -187,7 +187,7 @@ export default function Confidentialite() {
 
           <section>
             <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-              <Server className="h-5 w-5 text-primary" />
+              <Server className="h-5 w-5 text-primary-emphasis" />
               Où vos données sont hébergées, et avec qui elles sont partagées
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -215,7 +215,7 @@ export default function Confidentialite() {
 
           <section>
             <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-              <Server className="h-5 w-5 text-primary" />
+              <Server className="h-5 w-5 text-primary-emphasis" />
               Ce qui part vers l'assistant automatique
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -246,7 +246,7 @@ export default function Confidentialite() {
 
           <section>
             <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-              <Clock className="h-5 w-5 text-primary" />
+              <Clock className="h-5 w-5 text-primary-emphasis" />
               Combien de temps nous les gardons
             </h2>
             <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
@@ -273,7 +273,7 @@ export default function Confidentialite() {
 
           <section>
             <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-              <UserCheck className="h-5 w-5 text-primary" />
+              <UserCheck className="h-5 w-5 text-primary-emphasis" />
               Vos droits
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -283,13 +283,13 @@ export default function Confidentialite() {
             </p>
             <p className="mt-2 text-sm text-muted-foreground">
               Vous corrigez vous-même votre nom, votre téléphone et votre adresse depuis{' '}
-              <Link to="/mon-compte" className="text-primary hover:underline">
+              <Link to="/mon-compte" className="text-primary-emphasis hover:underline">
                 Mon compte
               </Link>
               , et vous y retrouvez l'historique complet de vos commandes et demandes. Pour toute
               autre demande — copie de vos données, fermeture de compte, retrait d'un avis — écrivez
               à{' '}
-              <a href="mailto:yaolandry67@gmail.com" className="text-primary hover:underline">
+              <a href="mailto:yaolandry67@gmail.com" className="text-primary-emphasis hover:underline">
                 yaolandry67@gmail.com
               </a>
               . Nous répondons sous trente jours.
@@ -303,7 +303,7 @@ export default function Confidentialite() {
 
           <section>
             <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-              <AlertTriangle className="h-5 w-5 text-primary" />
+              <AlertTriangle className="h-5 w-5 text-primary-emphasis" />
               En cas d'incident
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -328,7 +328,7 @@ export default function Confidentialite() {
             <p className="mt-2 text-sm text-muted-foreground">
               Cette page évolue avec le service. Toute modification de fond sera signalée par la date
               de mise à jour en tête de page. Voir aussi nos{' '}
-              <Link to="/mentions-legales" className="text-primary hover:underline">
+              <Link to="/mentions-legales" className="text-primary-emphasis hover:underline">
                 mentions légales
               </Link>
               .

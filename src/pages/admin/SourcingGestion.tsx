@@ -250,7 +250,7 @@ export default function AdminSourcingGestion() {
                     href={ouverte.lien_reference}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="mt-1 inline-flex items-center gap-1 text-xs text-primary underline"
+                    className="mt-1 inline-flex items-center gap-1 text-xs text-primary-emphasis underline"
                   >
                     Lien fourni par le client
                     <ExternalLink className="h-3 w-3" />

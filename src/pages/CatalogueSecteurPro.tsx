@@ -180,11 +180,11 @@ export default function CatalogueSecteurPro() {
                       {p.origine && (
                         <OrigineProduitBadge origine={p.origine} taille="compacte" className="mb-1" />
                       )}
-                      <p className="truncate text-sm font-medium text-foreground group-hover:text-primary">
+                      <p className="truncate text-sm font-medium text-foreground group-hover:text-primary-emphasis">
                         {p.nom}
                       </p>
                       <div className="mt-1 flex items-center justify-between">
-                        <span className="text-sm font-semibold text-primary">
+                        <span className="text-sm font-semibold text-primary-emphasis">
                           {p.paliers && p.paliers.length > 1 && (
                             <span className="mr-1 text-xs font-normal text-muted-foreground">
                               dès

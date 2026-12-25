@@ -51,7 +51,7 @@ function Article({
   return (
     <section className="scroll-mt-24" id={`article-${numero}`} data-revele>
       <h2 className="font-display text-lg font-bold text-foreground">
-        <span className="text-primary">{numero}.</span> {titre}
+        <span className="text-primary-emphasis">{numero}.</span> {titre}
       </h2>
       <div className="mt-2 space-y-2 text-sm leading-relaxed text-muted-foreground">{children}</div>
     </section>
@@ -66,7 +66,7 @@ export default function ConditionsGenerales() {
       <PublicHeaderGP />
 
       <main className="entree-page mx-auto max-w-3xl px-4 py-10 sm:px-6">
-        <p className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.22em] text-primary">
+        <p className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.22em] text-primary-emphasis">
           <ScrollText className="h-4 w-4" />
           Cadre contractuel
         </p>
@@ -360,11 +360,11 @@ export default function ConditionsGenerales() {
           <Article numero="15" titre="Données personnelles">
             <p>
               Les traitements de données sont décrits dans{' '}
-              <Link to="/confidentialite" className="font-medium text-primary hover:underline">
+              <Link to="/confidentialite" className="font-medium text-primary-emphasis hover:underline">
                 la politique de confidentialité
               </Link>
               . Le site n’utilise aucun cookie ni traceur : le détail figure sur{' '}
-              <Link to="/cookies" className="font-medium text-primary hover:underline">
+              <Link to="/cookies" className="font-medium text-primary-emphasis hover:underline">
                 la page dédiée
               </Link>
               .
@@ -374,7 +374,7 @@ export default function ConditionsGenerales() {
           <Article numero="16" titre="Réclamations, médiation et droit applicable">
             <p>
               Toute réclamation est adressée à{' '}
-              <a href="mailto:yaolandry67@gmail.com" className="text-primary hover:underline">
+              <a href="mailto:yaolandry67@gmail.com" className="text-primary-emphasis hover:underline">
                 yaolandry67@gmail.com
               </a>
               . MayLary Group s’engage à en accuser réception sous deux jours ouvrés et à y répondre
@@ -399,7 +399,7 @@ export default function ConditionsGenerales() {
 
         <div className="mt-10 flex flex-wrap gap-4">
           <div className="flex flex-1 items-start gap-3 rounded-xl border bg-muted/30 p-4">
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary-emphasis" />
             <p className="text-sm leading-relaxed text-muted-foreground">
               Votre argent n’est versé au vendeur qu’après votre confirmation de réception. Ce n’est
               pas une promesse commerciale : c’est le fonctionnement du système, décrit à
@@ -407,7 +407,7 @@ export default function ConditionsGenerales() {
             </p>
           </div>
           <div className="flex flex-1 items-start gap-3 rounded-xl border bg-muted/30 p-4">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary-emphasis" />
             <p className="text-sm leading-relaxed text-muted-foreground">
               Un doute sur une clause avant de commander ? Écrivez-nous : une commande passée dans
               un malentendu coûte plus cher à tout le monde qu’une question posée avant.

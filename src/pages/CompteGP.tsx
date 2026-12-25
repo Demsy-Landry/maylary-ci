@@ -214,9 +214,9 @@ export default function CompteGP() {
           <CardHeader className="space-y-2 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
               {typeCompte === 'entreprise_acheteuse' ? (
-                <Building2 className="h-6 w-6 text-primary" />
+                <Building2 className="h-6 w-6 text-primary-emphasis" />
               ) : (
-                <User className="h-6 w-6 text-primary" />
+                <User className="h-6 w-6 text-primary-emphasis" />
               )}
             </div>
             <CardTitle className="font-display text-2xl">Mon compte MayLary Group</CardTitle>
@@ -248,7 +248,7 @@ export default function CompteGP() {
                           n'a aucun moyen de revenir : il faut téléphoner. */}
                       <Link
                         to="/mot-de-passe-oublie"
-                        className="text-xs font-medium text-primary hover:underline"
+                        className="text-xs font-medium text-primary-emphasis hover:underline"
                       >
                         Mot de passe oublié ?
                       </Link>
@@ -281,7 +281,7 @@ export default function CompteGP() {
                       onClick={() => setTypeCompte('particulier')}
                       className={`flex flex-col items-center gap-1.5 rounded-md border p-3 text-sm transition-colors ${
                         typeCompte === 'particulier'
-                          ? 'border-primary bg-primary/10 text-primary'
+                          ? 'border-primary bg-primary/10 text-primary-emphasis'
                           : 'text-muted-foreground hover:bg-muted'
                       }`}
                     >
@@ -293,7 +293,7 @@ export default function CompteGP() {
                       onClick={() => setTypeCompte('entreprise_acheteuse')}
                       className={`flex flex-col items-center gap-1.5 rounded-md border p-3 text-sm transition-colors ${
                         typeCompte === 'entreprise_acheteuse'
-                          ? 'border-primary bg-primary/10 text-primary'
+                          ? 'border-primary bg-primary/10 text-primary-emphasis'
                           : 'text-muted-foreground hover:bg-muted'
                       }`}
                     >
@@ -389,7 +389,7 @@ export default function CompteGP() {
           <div className="p-5">
             <p
               className={`font-display text-[0.65rem] font-semibold uppercase tracking-[0.28em] ${
-                typeCompte === 'entreprise_acheteuse' ? 'text-primary' : 'text-muted-foreground'
+                typeCompte === 'entreprise_acheteuse' ? 'text-primary-emphasis' : 'text-muted-foreground'
               }`}
             >
               Compte entreprise
@@ -408,7 +408,7 @@ export default function CompteGP() {
                         typeCompte === 'entreprise_acheteuse' ? 'bg-primary/15' : 'bg-primary/10'
                       }`}
                     >
-                      <Icone className="h-4 w-4 text-primary" />
+                      <Icone className="h-4 w-4 text-primary-emphasis" />
                     </span>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold leading-snug">{a.titre}</p>
@@ -434,7 +434,7 @@ export default function CompteGP() {
                   : 'text-muted-foreground'
               }`}
             >
-              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-emphasis" />
               Le compte entreprise est validé par l’équipe avant ouverture des rayons
               professionnels. Le nom de l’entreprise est donc obligatoire.
             </p>

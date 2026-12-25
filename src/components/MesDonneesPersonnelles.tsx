@@ -89,7 +89,7 @@ export default function MesDonneesPersonnelles({ email }: { email: string }) {
     <Card>
       <CardHeader>
         <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-primary" />
+          <ShieldCheck className="h-5 w-5 text-primary-emphasis" />
           <CardTitle>Mes données personnelles</CardTitle>
         </div>
         <CardDescription>
@@ -203,7 +203,7 @@ export default function MesDonneesPersonnelles({ email }: { email: string }) {
               </div>
 
               <p className="text-xs text-muted-foreground">
-                Pensez à <button type="button" onClick={() => void exporter()} className="font-medium text-primary hover:underline">
+                Pensez à <button type="button" onClick={() => void exporter()} className="font-medium text-primary-emphasis hover:underline">
                   emporter vos données
                 </button>{' '}
                 avant : après fermeture, l’export n’est plus possible.
@@ -214,7 +214,7 @@ export default function MesDonneesPersonnelles({ email }: { email: string }) {
 
         <p className="text-xs leading-relaxed text-muted-foreground">
           Le détail des traitements figure dans{' '}
-          <Link to="/confidentialite" className="text-primary hover:underline">
+          <Link to="/confidentialite" className="text-primary-emphasis hover:underline">
             la politique de confidentialité
           </Link>
           . Si notre réponse ne vous satisfait pas, vous pouvez saisir l’ARTCI.

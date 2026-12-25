@@ -121,7 +121,7 @@ export default function CanauxPaiementCard() {
     <Card>
       <CardHeader>
         <div className="flex items-center gap-2">
-          <Wallet className="h-5 w-5 text-primary" />
+          <Wallet className="h-5 w-5 text-primary-emphasis" />
           <CardTitle>Où les clients vous paient</CardTitle>
         </div>
         <CardDescription>

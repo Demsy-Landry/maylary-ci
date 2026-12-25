@@ -81,7 +81,7 @@ export default function PreuveReglement({
               href={lienRecu}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex items-center gap-1 text-primary underline"
+              className="inline-flex items-center gap-1 text-primary-emphasis underline"
             >
               <Paperclip className="h-3.5 w-3.5" />
               Voir le reçu joint

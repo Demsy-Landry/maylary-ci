@@ -73,7 +73,7 @@ export default function AdminNav() {
             to={link.to}
             className={`text-sm font-medium ${
               location.pathname === link.to
-                ? 'text-primary'
+                ? 'text-primary-emphasis'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >

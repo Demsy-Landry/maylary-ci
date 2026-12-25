@@ -103,7 +103,7 @@ export default function CataloguePro() {
 
         <div className="relative mx-auto w-full max-w-[1600px] px-4 py-14 sm:px-6 sm:py-16">
           <div className="rideau max-w-2xl">
-            <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.3em] text-primary sm:text-xs">
+            <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.3em] text-primary-emphasis sm:text-xs">
               Espace Pro — Approvisionnement des entreprises
             </p>
             <h1 className="mt-4 font-display text-[2.1rem] font-extrabold leading-[1.02] tracking-tight text-white sm:text-5xl">
@@ -137,7 +137,7 @@ export default function CataloguePro() {
                 se disqualifie devant quelqu'un dont le métier est de compter. */}
             <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-2 text-sm text-white/75">
               <span className="flex items-center gap-2">
-                <Layers className="h-4 w-4 text-primary" />
+                <Layers className="h-4 w-4 text-primary-emphasis" />
                 {secteurs === null ? (
                   <span className="inline-block h-4 w-24 animate-pulse rounded bg-white/20" />
                 ) : (
@@ -147,7 +147,7 @@ export default function CataloguePro() {
                 )}
               </span>
               <span className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary" />
+                <ShieldCheck className="h-4 w-4 text-primary-emphasis" />
                 Droits et taxes compris au devis
               </span>
             </div>
@@ -167,7 +167,7 @@ export default function CataloguePro() {
               return (
                 <div key={e.titre} className="carte-reactive reflet rounded-xl border bg-card p-5">
                   <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                    <Icone className="h-5 w-5 text-primary" />
+                    <Icone className="h-5 w-5 text-primary-emphasis" />
                   </span>
                   <h3 className="mt-3.5 font-display text-base font-bold leading-snug text-foreground">
                     {e.titre}
@@ -240,7 +240,7 @@ export default function CataloguePro() {
                       <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                         Voir les références
                       </span>
-                      <ArrowRight className="h-4 w-4 -translate-x-1 text-primary opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
+                      <ArrowRight className="h-4 w-4 -translate-x-1 text-primary-emphasis opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
                     </div>
                   </Link>
                 );

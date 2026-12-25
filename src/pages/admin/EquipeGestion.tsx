@@ -102,7 +102,7 @@ export default function AdminEquipeGestion() {
       <main className="entree-page mx-auto max-w-screen-lg space-y-6 px-4 py-8 sm:px-6">
         <section className="carte-reactive rounded-lg border border-primary/30 bg-primary/5 p-4">
           <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            <ShieldCheck className="h-4 w-4 text-primary" />
+            <ShieldCheck className="h-4 w-4 text-primary-emphasis" />
             Déléguer sans tout ouvrir
           </p>
           <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">

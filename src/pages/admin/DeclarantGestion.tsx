@@ -251,7 +251,7 @@ export default function DeclarantGestion() {
           <AdminNav />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="trait-anime flex items-center gap-2 font-display text-lg font-bold text-foreground">
-              <ShieldCheck className="h-5 w-5 text-primary" />
+              <ShieldCheck className="h-5 w-5 text-primary-emphasis" />
               Admin — Le Déclarant
             </h1>
             <Button asChild variant="outline" size="sm" className="bouton-anime">
@@ -524,7 +524,7 @@ export default function DeclarantGestion() {
                     main à la main, il faut donc pouvoir l'inscrire ici. */}
                 <div className="carte-reactive mt-5 rounded-xl border bg-card p-4">
                   <h3 className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
-                    <UserPlus className="h-4 w-4 text-primary" />
+                    <UserPlus className="h-4 w-4 text-primary-emphasis" />
                     Accorder une formule
                   </h3>
 

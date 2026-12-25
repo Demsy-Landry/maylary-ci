@@ -74,7 +74,7 @@ export default function AdminLogin() {
       <Card className="w-full max-w-sm shadow-lg">
         <CardHeader className="space-y-2 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
-            <ShieldCheck className="h-6 w-6 text-primary" />
+            <ShieldCheck className="h-6 w-6 text-primary-emphasis" />
           </div>
           <CardTitle className="text-2xl">Espace Administration</CardTitle>
           <CardDescription>Réservé à l'équipe MayLary Group</CardDescription>
@@ -96,7 +96,7 @@ export default function AdminLogin() {
                 <Label htmlFor="admin-password">Mot de passe</Label>
                 <Link
                   to="/mot-de-passe-oublie"
-                  className="text-xs font-medium text-primary hover:underline"
+                  className="text-xs font-medium text-primary-emphasis hover:underline"
                 >
                   Mot de passe oublié ?
                 </Link>

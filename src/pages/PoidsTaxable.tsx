@@ -249,7 +249,7 @@ export default function PoidsTaxable() {
                 <p className="font-display text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   {resultat.facture_au_poids ? 'Poids taxable' : 'Unités payantes'}
                 </p>
-                <p className="mt-2 font-display text-5xl font-extrabold tabular-nums text-primary">
+                <p className="mt-2 font-display text-5xl font-extrabold tabular-nums text-primary-emphasis">
                   {resultat.facture_au_poids
                     ? resultat.poids_taxable_kg?.toLocaleString('fr-FR')
                     : resultat.unites_payantes?.toLocaleString('fr-FR')}

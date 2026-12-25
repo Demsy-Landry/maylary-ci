@@ -455,7 +455,7 @@ export default function DeclarantDeclaration() {
     <div key={c.cle} className={c.type === 'long' || c.icones ? 'sm:col-span-2' : ''}>
       <Label htmlFor={c.cle} className="flex items-baseline gap-1.5 text-xs">
         {c.numero !== '—' && (
-          <span className="font-display font-bold tabular-nums text-primary">{c.numero}</span>
+          <span className="font-display font-bold tabular-nums text-primary-emphasis">{c.numero}</span>
         )}
         <span>{c.libelle}</span>
       </Label>
@@ -517,7 +517,7 @@ export default function DeclarantDeclaration() {
   const enTeteBloc = (numero: number, titre: string, description: string) => (
     <>
       <div className="flex items-baseline gap-2">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 font-display text-xs font-bold text-primary">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 font-display text-xs font-bold text-primary-emphasis">
           {numero}
         </span>
         <h2 className="font-display text-base font-bold text-foreground">{titre}</h2>
@@ -532,7 +532,7 @@ export default function DeclarantDeclaration() {
       <NavDeclarant />
 
       <main className="entree-page mx-auto max-w-screen-xl px-4 py-8 sm:px-6">
-        <p className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.22em] text-primary">
+        <p className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.22em] text-primary-emphasis">
           <FileText className="h-4 w-4" />
           Déclaration en détail — modèle SYDAM World
         </p>
@@ -549,7 +549,7 @@ export default function DeclarantDeclaration() {
         {(liquidations.length > 0 || classifications.length > 0) && (
           <section className="carte-reactive mt-6 rounded-xl border bg-muted/30 p-4" data-revele>
             <h2 className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
-              <Wand2 className="h-4 w-4 text-primary" />
+              <Wand2 className="h-4 w-4 text-primary-emphasis" />
               Reprendre un travail déjà fait
             </h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -608,7 +608,7 @@ export default function DeclarantDeclaration() {
                 <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
                     <Label htmlFor="devise" className="flex items-baseline gap-1.5 text-xs">
-                      <span className="font-display font-bold tabular-nums text-primary">22</span>
+                      <span className="font-display font-bold tabular-nums text-primary-emphasis">22</span>
                       Devise de la facture
                     </Label>
                     <ChoixListe
@@ -622,7 +622,7 @@ export default function DeclarantDeclaration() {
 
                   <div>
                     <Label htmlFor="taux_change" className="flex items-baseline gap-1.5 text-xs">
-                      <span className="font-display font-bold tabular-nums text-primary">23</span>
+                      <span className="font-display font-bold tabular-nums text-primary-emphasis">23</span>
                       Taux de change vers le franc CFA
                     </Label>
                     <div className="relative">
@@ -658,7 +658,7 @@ export default function DeclarantDeclaration() {
                   ).map(([cle, num, libelle, uniteFixe]) => (
                     <div key={cle}>
                       <Label htmlFor={cle} className="flex items-baseline gap-1.5 text-xs">
-                        <span className="font-display font-bold tabular-nums text-primary">{num}</span>
+                        <span className="font-display font-bold tabular-nums text-primary-emphasis">{num}</span>
                         {libelle}
                       </Label>
                       <div className="flex items-center gap-2">
@@ -691,7 +691,7 @@ export default function DeclarantDeclaration() {
                   ).map(([cle, num, libelle, auto]) => (
                     <div key={cle}>
                       <Label htmlFor={cle} className="flex items-baseline gap-1.5 text-xs">
-                        <span className="font-display font-bold tabular-nums text-primary">{num}</span>
+                        <span className="font-display font-bold tabular-nums text-primary-emphasis">{num}</span>
                         {libelle}
                       </Label>
                       <Input
@@ -726,9 +726,9 @@ export default function DeclarantDeclaration() {
 
                   <div className="rounded-lg border-2 border-primary/50 bg-primary/5 p-4">
                     <div className="flex items-center gap-1.5">
-                      <Coins className="h-3.5 w-3.5 text-primary" />
+                      <Coins className="h-3.5 w-3.5 text-primary-emphasis" />
                       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        <span className="font-display font-bold text-primary">46</span> Valeur en
+                        <span className="font-display font-bold text-primary-emphasis">46</span> Valeur en
                         douane (CAF)
                       </p>
                     </div>
@@ -779,7 +779,7 @@ export default function DeclarantDeclaration() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-display text-sm font-bold tabular-nums text-foreground">
-                      <span className="mr-1.5 text-primary">32</span>
+                      <span className="mr-1.5 text-primary-emphasis">32</span>
                       Article {l.numero}
                       {sousLigne && (
                         <span className="ml-2 text-xs font-normal text-muted-foreground">sous-ligne</span>
@@ -809,7 +809,7 @@ export default function DeclarantDeclaration() {
                   <div className="mt-3 space-y-3">
                     <div>
                       <Label htmlFor={`des-${l.cle}`} className="flex items-baseline gap-1.5 text-xs">
-                        <span className="font-display font-bold tabular-nums text-primary">31</span>
+                        <span className="font-display font-bold tabular-nums text-primary-emphasis">31</span>
                         Désignation des marchandises
                       </Label>
                       <Input
@@ -822,7 +822,7 @@ export default function DeclarantDeclaration() {
 
                     <div>
                       <Label htmlFor={`hs-${l.cle}`} className="flex items-baseline gap-1.5 text-xs">
-                        <span className="font-display font-bold tabular-nums text-primary">33</span>
+                        <span className="font-display font-bold tabular-nums text-primary-emphasis">33</span>
                         Code des marchandises (HS)
                       </Label>
                       <div className="flex gap-2">
@@ -890,7 +890,7 @@ export default function DeclarantDeclaration() {
                     {CASES_ARTICLE.filter((c) => !['designation', 'code_hs'].includes(c.cle)).map((c) => (
                       <div key={c.cle}>
                         <Label htmlFor={`${c.cle}-${l.cle}`} className="flex items-baseline gap-1.5 text-xs">
-                          <span className="font-display font-bold tabular-nums text-primary">{c.numero}</span>
+                          <span className="font-display font-bold tabular-nums text-primary-emphasis">{c.numero}</span>
                           {c.cle === 'fob' ? `Prix FOB (${valeurs.devise})` : c.libelle}
                         </Label>
                         {c.cle === 'unite' ? (
@@ -1088,7 +1088,7 @@ export default function DeclarantDeclaration() {
                   <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     Enregistrée sous <strong className="tabular-nums text-foreground">{numeroArchive}</strong>
-                    <Link to="/declarant/historique" className="font-medium text-primary hover:underline">
+                    <Link to="/declarant/historique" className="font-medium text-primary-emphasis hover:underline">
                       Voir l’historique
                     </Link>
                   </p>

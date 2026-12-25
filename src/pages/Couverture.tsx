@@ -310,7 +310,7 @@ export default function Couverture() {
               déclencherait donc sur rien de visible — il faut une entrée au
               montage, échelonnée dans l'ordre de lecture. */}
           <div className="rideau max-w-2xl">
-            <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.3em] text-primary sm:text-xs">
+            <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.3em] text-primary-emphasis sm:text-xs">
               Aérien · Express · Groupage — Abidjan
             </p>
             <h1 className="mt-5 font-display text-[2.6rem] font-extrabold leading-[0.98] tracking-tight text-white sm:text-7xl">
@@ -348,15 +348,15 @@ export default function Couverture() {
 
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-white/75">
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-primary" />
+                <ShieldCheck className="h-4 w-4 text-primary-emphasis" />
                 Payé, protégé
               </span>
               <span className="flex items-center gap-1.5">
-                <Truck className="h-4 w-4 text-primary" />
+                <Truck className="h-4 w-4 text-primary-emphasis" />
                 Livraison dans tout le pays
               </span>
               <span className="flex items-center gap-1.5">
-                <Users className="h-4 w-4 text-primary" />
+                <Users className="h-4 w-4 text-primary-emphasis" />
                 Achat groupé à prix de gros
               </span>
             </div>
@@ -512,13 +512,13 @@ export default function Couverture() {
                          est vrai, au lieu d'annoncer des sacs à main sous
                          l'étiquette Montres. */
                       <div className="flex h-full w-full items-center justify-center bg-primary/10">
-                        <span className="font-display text-3xl font-bold text-primary/70">
+                        <span className="font-display text-3xl font-bold text-primary-emphasis/70">
                           {c.nom.charAt(0)}
                         </span>
                       </div>
                     )}
                   </div>
-                  <p className="border-t bg-card px-2 py-2.5 text-center text-xs font-medium leading-tight text-foreground group-hover:text-primary sm:text-sm">
+                  <p className="border-t bg-card px-2 py-2.5 text-center text-xs font-medium leading-tight text-foreground group-hover:text-primary-emphasis sm:text-sm">
                     {c.nom}
                   </p>
                 </Link>
@@ -562,7 +562,7 @@ export default function Couverture() {
               const Icone = c.icone;
               return (
                 <div key={c.titre}>
-                  <Icone className="h-6 w-6 text-primary" />
+                  <Icone className="h-6 w-6 text-primary-emphasis" />
                   <h3 className="mt-3 font-display text-lg font-bold text-foreground">{c.titre}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{c.texte}</p>
                 </div>
@@ -656,7 +656,7 @@ export default function Couverture() {
                 />
               </div>
               <div className="p-4">
-                <p className="font-display text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+                <p className="font-display text-xs font-semibold uppercase tracking-[0.18em] text-primary-emphasis">
                   Étape {e.etape}
                 </p>
                 <h3 className="mt-1.5 font-display text-base font-bold text-foreground">{e.titre}</h3>
@@ -671,7 +671,7 @@ export default function Couverture() {
       <section className="mx-auto max-w-screen-xl px-4 py-16 sm:px-6">
         <div className="grid items-center gap-10 lg:grid-cols-2">
           <div data-revele>
-            <p className="font-display text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+            <p className="font-display text-xs font-semibold uppercase tracking-[0.2em] text-primary-emphasis">
               Vous vendez déjà quelque chose ?
             </p>
             <h2 className="trait-anime mt-3 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -753,7 +753,7 @@ export default function Couverture() {
                   to={s.lien}
                   className="carte-reactive reflet group rounded-lg border border-background/15 p-5 hover:border-primary/60 hover:bg-background/5"
                 >
-                  <Icone className="h-5 w-5 text-primary" />
+                  <Icone className="h-5 w-5 text-primary-emphasis" />
                   <h3 className="mt-3 flex items-center gap-1.5 font-display text-base font-bold text-background">
                     {s.titre}
                     <ArrowRight className="h-3.5 w-3.5 -translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />

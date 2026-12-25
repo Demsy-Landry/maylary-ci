@@ -111,7 +111,7 @@ export default function AdminAssistance() {
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <LifeBuoy className="h-5 w-5 text-primary" />
+              <LifeBuoy className="h-5 w-5 text-primary-emphasis" />
               <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
                 Assistance client
               </h1>
@@ -172,7 +172,7 @@ export default function AdminAssistance() {
 
                 {d.resume_assistant && (
                   <div className="rounded-md border border-primary/30 bg-primary/5 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-primary-emphasis">
                       Ce que Le Déclarant a déjà vérifié
                     </p>
                     <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-foreground">

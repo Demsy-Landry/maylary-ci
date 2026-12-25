@@ -28,7 +28,7 @@ export default function Cookies() {
       <PublicHeaderGP />
 
       <main className="entree-page mx-auto max-w-3xl px-4 py-10 sm:px-6">
-        <p className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.22em] text-primary">
+        <p className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.22em] text-primary-emphasis">
           <Cookie className="h-4 w-4" />
           Cookies et stockage local
         </p>
@@ -47,7 +47,7 @@ export default function Cookies() {
             informative qu'une affirmation générale : elle se vérifie. */}
         <section className="mt-8 rounded-xl border bg-muted/30 p-5" data-revele>
           <h2 className="flex items-center gap-2 font-display text-base font-bold text-foreground">
-            <ShieldOff className="h-4 w-4 text-primary" />
+            <ShieldOff className="h-4 w-4 text-primary-emphasis" />
             Ce que nous n’avons pas
           </h2>
           <ul className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
@@ -70,7 +70,7 @@ export default function Cookies() {
         {/* Ce qui existe réellement. */}
         <section className="mt-8" data-revele>
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-            <HardDrive className="h-4 w-4 text-primary" />
+            <HardDrive className="h-4 w-4 text-primary-emphasis" />
             Ce qui est gardé sur votre appareil
           </h2>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
@@ -116,7 +116,7 @@ export default function Cookies() {
 
         <section className="mt-8" data-revele>
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-            <Trash2 className="h-4 w-4 text-primary" />
+            <Trash2 className="h-4 w-4 text-primary-emphasis" />
             Comment tout effacer
           </h2>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
@@ -139,11 +139,11 @@ export default function Cookies() {
           </p>
           <p className="mt-3 text-sm text-muted-foreground">
             Voir aussi{' '}
-            <Link to="/confidentialite" className="font-medium text-primary hover:underline">
+            <Link to="/confidentialite" className="font-medium text-primary-emphasis hover:underline">
               la politique de confidentialité
             </Link>{' '}
             et{' '}
-            <Link to="/mentions-legales" className="font-medium text-primary hover:underline">
+            <Link to="/mentions-legales" className="font-medium text-primary-emphasis hover:underline">
               les mentions légales
             </Link>
             .
@@ -152,7 +152,7 @@ export default function Cookies() {
 
         <p className="mt-8 text-xs text-muted-foreground">
           Une question sur vos données ?{' '}
-          <a href="mailto:yaolandry67@gmail.com" className="text-primary hover:underline">
+          <a href="mailto:yaolandry67@gmail.com" className="text-primary-emphasis hover:underline">
             yaolandry67@gmail.com
           </a>
         </p>

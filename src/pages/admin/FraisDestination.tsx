@@ -273,7 +273,7 @@ export default function FraisDestinationReglages() {
 
             <section className="mt-6">
               <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-                <Anchor className="h-4 w-4 text-primary" />
+                <Anchor className="h-4 w-4 text-primary-emphasis" />
                 Maritime
               </h2>
               <div className="mt-2 rounded-md border bg-card">
@@ -285,7 +285,7 @@ export default function FraisDestinationReglages() {
 
             <section className="mt-6">
               <h2 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
-                <Plane className="h-4 w-4 text-primary" />
+                <Plane className="h-4 w-4 text-primary-emphasis" />
                 Aérien
               </h2>
               <div className="mt-2 rounded-md border bg-card">

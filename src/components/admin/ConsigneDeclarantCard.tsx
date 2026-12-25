@@ -68,7 +68,7 @@ export default function ConsigneDeclarantCard() {
     <Card>
       <CardHeader>
         <div className="flex items-center gap-2">
-          <MessagesSquare className="h-5 w-5 text-primary" />
+          <MessagesSquare className="h-5 w-5 text-primary-emphasis" />
           <CardTitle>Former Le Déclarant</CardTitle>
         </div>
         <CardDescription>

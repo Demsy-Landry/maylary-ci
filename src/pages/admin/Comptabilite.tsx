@@ -339,7 +339,7 @@ export default function Comptabilite() {
                       Résultat {totaux.resultat < 0 ? '(perte)' : '(bénéfice)'}
                     </span>
                     <span
-                      className={`text-lg font-bold ${totaux.resultat < 0 ? 'text-destructive' : 'text-primary'}`}
+                      className={`text-lg font-bold ${totaux.resultat < 0 ? 'text-destructive' : 'text-primary-emphasis'}`}
                     >
                       {fcfa(totaux.resultat)} FCFA
                     </span>

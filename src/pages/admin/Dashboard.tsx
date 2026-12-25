@@ -311,12 +311,12 @@ export default function AdminDashboard() {
               <section data-revele>
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <h2 className="trait-anime flex items-center gap-2 font-display text-base font-semibold text-foreground">
-                    <FolderCheck className="h-4 w-4 text-primary" />
+                    <FolderCheck className="h-4 w-4 text-primary-emphasis" />
                     Documentation des dossiers
                   </h2>
                   <Link
                     to="/admin/dossiers"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary-emphasis hover:underline"
                   >
                     Ouvrir les dossiers
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -583,7 +583,7 @@ function Pipeline({
           <Icone className="h-4 w-4 text-muted-foreground" />
           {titre}
         </h2>
-        <Link to={lien} className="text-xs text-primary hover:underline">
+        <Link to={lien} className="text-xs text-primary-emphasis hover:underline">
           {enCours} en cours sur {total} — tout voir
         </Link>
       </div>

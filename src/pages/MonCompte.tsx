@@ -261,7 +261,7 @@ export default function MonCompte() {
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
-                <User className="h-5 w-5 text-primary" />
+                <User className="h-5 w-5 text-primary-emphasis" />
                 <CardTitle>Profil</CardTitle>
               </div>
               <CardDescription>Connecté en tant que {user.email}</CardDescription>
@@ -309,7 +309,7 @@ export default function MonCompte() {
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
-                <Receipt className="h-5 w-5 text-primary" />
+                <Receipt className="h-5 w-5 text-primary-emphasis" />
                 <CardTitle>Mes factures</CardTitle>
               </div>
               <CardDescription>
@@ -359,7 +359,7 @@ export default function MonCompte() {
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-primary" />
+                <FileText className="h-5 w-5 text-primary-emphasis" />
                 <CardTitle>Documents centralisés</CardTitle>
               </div>
               <CardDescription>
@@ -404,7 +404,7 @@ export default function MonCompte() {
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
-                <History className="h-5 w-5 text-primary" />
+                <History className="h-5 w-5 text-primary-emphasis" />
                 <CardTitle>Historique complet</CardTitle>
               </div>
               <CardDescription>Toutes vos demandes, tous modules confondus.</CardDescription>

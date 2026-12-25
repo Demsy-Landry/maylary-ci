@@ -565,7 +565,7 @@ export default function CommandeGP() {
               {(remiseEnCours || optionsTransport.length > 0 || panierBloque) && (
                 <div className="rounded-md border p-4">
                   <h2 className="mb-1 flex items-center gap-2 font-semibold text-foreground">
-                    <Truck className="h-4 w-4 text-primary" />
+                    <Truck className="h-4 w-4 text-primary-emphasis" />
                     Mode de livraison
                   </h2>
 
@@ -599,7 +599,7 @@ export default function CommandeGP() {
                         vente qu'on sait faire. */}
                     <div className="mt-3 rounded-md border border-primary/40 bg-primary/5 p-3">
                       <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                        <Ship className="h-4 w-4 text-primary" />
+                        <Ship className="h-4 w-4 text-primary-emphasis" />
                         Nous pouvons quand même vous l’apporter
                       </p>
                       <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
@@ -665,7 +665,7 @@ export default function CommandeGP() {
                               </span>
                               <span
                                 className={`shrink-0 text-sm font-semibold ${
-                                  o.economique ? 'text-primary' : 'text-foreground'
+                                  o.economique ? 'text-primary-emphasis' : 'text-foreground'
                                 }`}
                               >
                                 {fretSepare
@@ -742,7 +742,7 @@ export default function CommandeGP() {
                         comptés en double vous sont rendus.
                       </span>
                     </span>
-                    <span className="shrink-0 font-medium text-primary">
+                    <span className="shrink-0 font-medium text-primary-emphasis">
                       {remiseEnCours ? '…' : `− ${remise.toLocaleString('fr-FR')} FCFA`}
                     </span>
                   </div>
@@ -767,7 +767,7 @@ export default function CommandeGP() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Total</p>
-                <p className="text-2xl font-bold text-primary">
+                <p className="text-2xl font-bold text-primary-emphasis">
                   {totalAPayer.toLocaleString('fr-FR')} FCFA
                 </p>
               </div>
@@ -787,7 +787,7 @@ export default function CommandeGP() {
                 <Link
                   to="/conditions-generales"
                   target="_blank"
-                  className="font-medium text-primary hover:underline"
+                  className="font-medium text-primary-emphasis hover:underline"
                 >
                   conditions générales de vente
                 </Link>

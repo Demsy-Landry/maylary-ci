@@ -231,7 +231,7 @@ export default function AssistantDeclarant() {
     >
       <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2">
         <span className="flex min-w-0 items-center gap-2">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+          <ShieldCheck className="h-4 w-4 shrink-0 text-primary-emphasis" />
           <span className="min-w-0">
             <span className="block text-sm font-semibold text-foreground">Le Déclarant</span>
             <span className="block truncate text-xs text-muted-foreground">

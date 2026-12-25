@@ -68,7 +68,7 @@ export default function ConfirmerReception({
   if (receptionConfirmeeLe) {
     return (
       <div className="flex items-start gap-2.5 rounded-md border border-primary/40 bg-primary/5 p-3">
-        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary-emphasis" />
         <div className="min-w-0 text-sm">
           <p className="font-medium text-foreground">
             Réception confirmée le {jour(receptionConfirmeeLe)}
@@ -89,7 +89,7 @@ export default function ConfirmerReception({
   return (
     <div className="rounded-md border border-primary/40 bg-primary/5 p-3">
       <div className="flex items-start gap-2.5">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-emphasis" />
         <div className="min-w-0 text-sm">
           <p className="font-medium text-foreground">Avez-vous bien reçu votre commande ?</p>
           <p className="mt-0.5 text-muted-foreground">

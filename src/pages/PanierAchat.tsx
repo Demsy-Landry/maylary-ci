@@ -58,7 +58,7 @@ export default function PanierAchat() {
                     {item.declinaison_libelle && (
                       <p className="text-xs text-muted-foreground">{item.declinaison_libelle}</p>
                     )}
-                    <p className="text-sm font-semibold text-primary">
+                    <p className="text-sm font-semibold text-primary-emphasis">
                       {prixLigne(item).toLocaleString('fr-FR')} FCFA
                     </p>
                   </div>
@@ -168,7 +168,7 @@ export default function PanierAchat() {
             <div className="space-y-4 rounded-md border p-4">
               <div>
                 <p className="text-sm text-muted-foreground">Sous-total marchandise</p>
-                <p className="text-2xl font-bold text-primary">{totalFcfa.toLocaleString('fr-FR')} FCFA</p>
+                <p className="text-2xl font-bold text-primary-emphasis">{totalFcfa.toLocaleString('fr-FR')} FCFA</p>
                 {/* Le transport n'est plus fondu dans les prix : le dire ici,
                     pas au moment de payer. Une somme qui grossit à la dernière
                     étape fait abandonner le panier. */}

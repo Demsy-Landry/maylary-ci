@@ -618,7 +618,7 @@ function ParametresMarge({
     <Card>
       <CardHeader>
         <div className="flex items-center gap-2">
-          <Settings className="h-5 w-5 text-primary" />
+          <Settings className="h-5 w-5 text-primary-emphasis" />
           <CardTitle>Réglages d'import</CardTitle>
         </div>
         <CardDescription>
@@ -685,7 +685,7 @@ function ParametresMarge({
 
         <div className="rounded-md border p-3">
           <div className="flex items-center gap-2">
-            <Truck className="h-4 w-4 text-primary" />
+            <Truck className="h-4 w-4 text-primary-emphasis" />
             <p className="text-sm font-medium text-foreground">
               Fret de repli et prix plancher
             </p>
@@ -716,7 +716,7 @@ function ParametresMarge({
 
         <div className="rounded-md border p-3">
           <div className="flex items-center gap-2">
-            <Boxes className="h-4 w-4 text-primary" />
+            <Boxes className="h-4 w-4 text-primary-emphasis" />
             <p className="text-sm font-medium text-foreground">Minimum d'achat sur les petits articles</p>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -750,7 +750,7 @@ function ParametresMarge({
 
         <div className="rounded-md border p-3">
           <div className="flex items-center gap-2">
-            <TriangleAlert className="h-4 w-4 text-primary" />
+            <TriangleAlert className="h-4 w-4 text-primary-emphasis" />
             <p className="text-sm font-medium text-foreground">Refus des articles au transport écrasant</p>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -785,7 +785,7 @@ function ParametresMarge({
 
         <div className="rounded-md border p-3">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-primary" />
+            <ShieldCheck className="h-4 w-4 text-primary-emphasis" />
             <p className="text-sm font-medium text-foreground">Assurance marchandise (facultés)</p>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -865,7 +865,7 @@ function ParametresMarge({
 
         <div className="rounded-md border border-primary/30 bg-primary/5 p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Calculator className="h-4 w-4 text-primary" />
+            <Calculator className="h-4 w-4 text-primary-emphasis" />
             <p className="text-sm font-medium text-foreground">Simulation</p>
             <span className="text-xs text-muted-foreground">produit acheté</span>
             <Input type="number" min={0} step={1} value={simulationUsd}

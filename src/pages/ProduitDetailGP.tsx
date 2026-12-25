@@ -256,13 +256,13 @@ export default function ProduitDetailGP() {
               {categorie && (
                 <Link
                   to={`/boutique/categorie/${categorie.id}`}
-                  className="text-sm text-primary hover:underline"
+                  className="text-sm text-primary-emphasis hover:underline"
                 >
                   {categorie.nom}
                 </Link>
               )}
               <h1 className="mt-1 break-words text-2xl font-bold text-foreground">{produit.nom}</h1>
-              <p className="mt-2 text-2xl font-semibold text-primary">
+              <p className="mt-2 text-2xl font-semibold text-primary-emphasis">
                 {prixPourQuantite(paliers, produit.prix_unitaire_fcfa, quantite).toLocaleString(
                   'fr-FR',
                 )}{' '}
@@ -389,7 +389,7 @@ export default function ProduitDetailGP() {
                   </Button>
                 </div>
                 <Button variant="outline" size="icon" onClick={handleToggleFavori} disabled={favoriBusy}>
-                  <Heart className={`h-4 w-4 ${isFavori ? 'fill-primary text-primary' : ''}`} />
+                  <Heart className={`h-4 w-4 ${isFavori ? 'fill-primary text-primary-emphasis' : ''}`} />
                 </Button>
               </div>
 

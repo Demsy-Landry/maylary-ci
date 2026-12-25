@@ -29,6 +29,16 @@
          chose que ce fichier. Une adresse de marque vaut mieux qu'aucune. -->
 
 
+    <!-- Ouvrir la route vers la base AVANT que l'application ne la demande.
+         Le navigateur résout le nom, ouvre la connexion et négocie le
+         chiffrement pendant qu'il télécharge encore le JavaScript. Sans cela
+         ces trois allers-retours n'ont lieu qu'au tout premier appel de
+         données, et sur un mobile abidjanais un aller-retour se compte en
+         centaines de millisecondes. C'est l'adresse de l'API comme du
+         stockage des photos : les deux passent par ce même domaine. -->
+    <link rel="preconnect" href="https://oubowmftzxpruckjzwuq.supabase.co" crossorigin />
+    <link rel="dns-prefetch" href="https://oubowmftzxpruckjzwuq.supabase.co" />
+
     <!-- Icônes. Toutes tirées du logo de la maison : le dessin étant une
          illustration et non un tracé vectoriel, le favicon est un PNG plutôt
          qu'un SVG — un vectoriel reconstitué à la main s'écarterait du logo. -->

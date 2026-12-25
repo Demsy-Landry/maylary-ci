@@ -107,7 +107,7 @@ export default function FriseSuivi({ expedition, cle, evenements: fournis }: Pro
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-display font-bold text-foreground">
-            <IconeMode className="h-4 w-4 shrink-0 text-primary" />
+            <IconeMode className="h-4 w-4 shrink-0 text-primary-emphasis" />
             {expedition.numero}
           </p>
           {expedition.designation && (

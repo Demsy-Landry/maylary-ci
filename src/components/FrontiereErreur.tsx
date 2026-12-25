@@ -96,7 +96,7 @@ export default class FrontiereErreur extends Component<Props, State> {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
             {/* Pas d'icône importée : si le paquet d'icônes est justement ce
                 qui a cassé, l'écran de secours casserait avec lui. */}
-            <span aria-hidden="true" className="font-display text-2xl font-extrabold text-primary">
+            <span aria-hidden="true" className="font-display text-2xl font-extrabold text-primary-emphasis">
               !
             </span>
           </div>
@@ -135,7 +135,7 @@ export default class FrontiereErreur extends Component<Props, State> {
             </strong>
           </p>
           <p className="mt-3 text-xs text-muted-foreground">
-            <a href="mailto:yaolandry67@gmail.com" className="text-primary hover:underline">
+            <a href="mailto:yaolandry67@gmail.com" className="text-primary-emphasis hover:underline">
               yaolandry67@gmail.com
             </a>
           </p>

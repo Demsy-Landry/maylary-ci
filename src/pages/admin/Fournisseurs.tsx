@@ -272,7 +272,7 @@ export default function Fournisseurs() {
                               href={f.site_web}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="mt-2 inline-block text-xs text-primary hover:underline"
+                              className="mt-2 inline-block text-xs text-primary-emphasis hover:underline"
                             >
                               {f.site_web}
                             </a>

@@ -39,7 +39,7 @@ export default function FretApresVerification({
   if (compact) {
     return (
       <p className="flex items-start gap-2 text-xs text-muted-foreground">
-        <Ship className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+        <Ship className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-emphasis" aria-hidden="true" />
         <span>
           Transport maritime <strong className="text-foreground">non encore chiffré</strong> — il
           vous sera communiqué après vérification du volume, avant tout paiement.
@@ -51,7 +51,7 @@ export default function FretApresVerification({
   return (
     <div className="mt-4 rounded-md border border-primary/40 bg-primary/5 p-4">
       <div className="flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary-emphasis">
           <FileSearch className="h-5 w-5" aria-hidden="true" />
         </span>
         <div className="min-w-0">
@@ -68,15 +68,15 @@ export default function FretApresVerification({
               il s'engage. La dernière ligne est celle qui rassure vraiment. */}
           <ol className="mt-3 space-y-1.5 text-sm text-foreground">
             <li className="flex gap-2">
-              <span className="font-display font-semibold text-primary">1.</span>
+              <span className="font-display font-semibold text-primary-emphasis">1.</span>
               <span>Vous validez votre sélection — le prix de la marchandise est ferme.</span>
             </li>
             <li className="flex gap-2">
-              <span className="font-display font-semibold text-primary">2.</span>
+              <span className="font-display font-semibold text-primary-emphasis">2.</span>
               <span>Nous vérifions le volume et demandons le tarif au groupeur.</span>
             </li>
             <li className="flex gap-2">
-              <span className="font-display font-semibold text-primary">3.</span>
+              <span className="font-display font-semibold text-primary-emphasis">3.</span>
               <span>
                 Vous recevez le transport chiffré et vous décidez.{' '}
                 <strong>Aucun paiement ne part avant.</strong>

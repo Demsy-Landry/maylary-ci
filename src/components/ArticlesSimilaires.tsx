@@ -164,10 +164,10 @@ export default function ArticlesSimilaires({
               </div>
 
               <div className="flex flex-1 flex-col p-3">
-                <p className="line-clamp-2 text-sm font-medium text-foreground group-hover:text-primary">
+                <p className="line-clamp-2 text-sm font-medium text-foreground group-hover:text-primary-emphasis">
                   {v.nom}
                 </p>
-                <p className="mt-auto pt-2 font-display font-semibold tabular-nums text-primary">
+                <p className="mt-auto pt-2 font-display font-semibold tabular-nums text-primary-emphasis">
                   {v.prix_unitaire_fcfa.toLocaleString('fr-FR')} FCFA
                 </p>
                 {/* Le même avertissement que sur la fiche : en groupage, le

@@ -143,7 +143,7 @@ export default function AchatsGroupes() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/70 to-foreground/20" />
         <div className="relative mx-auto w-full max-w-[1600px] px-4 pb-4 sm:px-6">
-          <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary">
+          <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary-emphasis">
             Acheter à plusieurs, au prix du gros
           </p>
         </div>
@@ -207,7 +207,7 @@ export default function AchatsGroupes() {
                       </div>
 
                       <div>
-                        <p className="text-xl font-bold text-primary">
+                        <p className="text-xl font-bold text-primary-emphasis">
                           {fcfa(c.prix_unitaire_groupe_fcfa)}
                           <span className="ml-2 text-sm font-normal text-muted-foreground line-through">
                             {fcfa(c.prix_unitaire_normal_fcfa)}

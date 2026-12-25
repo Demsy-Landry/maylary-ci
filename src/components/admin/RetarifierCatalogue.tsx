@@ -110,7 +110,7 @@ export default function RetarifierCatalogue() {
     <Card className="mt-8">
       <CardHeader>
         <div className="flex items-center gap-2">
-          <Tags className="h-4 w-4 text-primary" />
+          <Tags className="h-4 w-4 text-primary-emphasis" />
           <CardTitle>Tarifer les nouveaux articles</CardTitle>
         </div>
         <CardDescription>

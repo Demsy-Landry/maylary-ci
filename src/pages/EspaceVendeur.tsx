@@ -310,13 +310,13 @@ export default function EspaceVendeur() {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/70 to-foreground/20" />
           <div className="relative mx-auto w-full max-w-screen-md px-4 pb-4 sm:px-6">
-            <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary">
+            <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary-emphasis">
               MayLary Group — Espace vendeur
             </p>
           </div>
         </section>
         <main className="entree-page mx-auto max-w-screen-md px-4 py-16 text-center sm:px-6">
-          <Store className="mx-auto h-10 w-10 text-primary" />
+          <Store className="mx-auto h-10 w-10 text-primary-emphasis" />
           <h1 className="mt-4 text-2xl font-bold text-foreground">Vendez sur MayLary Group</h1>
           <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">
             Inscription gratuite, publication gratuite. MayLary Group ne se rémunère que sur les ventes
@@ -339,7 +339,7 @@ export default function EspaceVendeur() {
       <main className="entree-page mx-auto max-w-screen-lg px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Store className="h-5 w-5 text-primary" />
+            <Store className="h-5 w-5 text-primary-emphasis" />
             <h1 className="text-2xl font-bold text-foreground">
               {vendeur ? vendeur.nom_entreprise : 'Vendre sur MayLary Group'}
             </h1>
@@ -366,7 +366,7 @@ export default function EspaceVendeur() {
             {/* Ce que coûte le service, dit avant qu'on le demande. */}
             <section className="carte-reactive rounded-lg border border-primary/30 bg-primary/5 p-4">
               <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                <BadgeCheck className="h-4 w-4 text-primary" />
+                <BadgeCheck className="h-4 w-4 text-primary-emphasis" />
                 Nos conditions, sans petites lignes
               </p>
               <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
@@ -617,7 +617,7 @@ export default function EspaceVendeur() {
             {vendeur && (
               <section className="carte-reactive rounded-lg border bg-card p-4 sm:p-5">
                 <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
-                  <Wallet className="h-5 w-5 text-primary" />
+                  <Wallet className="h-5 w-5 text-primary-emphasis" />
                   Mes ventes
                 </h2>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">

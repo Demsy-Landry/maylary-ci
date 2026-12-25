@@ -258,7 +258,7 @@ export default function ChiffrageDouanier({
     <div className="space-y-3 rounded-md border border-primary/30 bg-primary/[0.03] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-          <Calculator className="h-4 w-4 text-primary" />
+          <Calculator className="h-4 w-4 text-primary-emphasis" />
           Chiffrage douanier
         </p>
         <p className="text-[11px] text-muted-foreground">

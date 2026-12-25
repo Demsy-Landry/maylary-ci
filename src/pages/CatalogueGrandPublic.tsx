@@ -241,7 +241,7 @@ export default function CatalogueGrandPublic() {
                  Le catalogue en ligne est une vitrine ; le métier, c'est
                  d'aller chercher. */
               <div className="rounded-lg border border-dashed p-8 text-center">
-                <PackageSearch className="mx-auto h-8 w-8 text-primary" />
+                <PackageSearch className="mx-auto h-8 w-8 text-primary-emphasis" />
                 <p className="mt-3 font-display text-base font-bold text-foreground">
                   Ce n’est pas en boutique. Ça ne veut pas dire qu’on ne peut pas l’avoir.
                 </p>
@@ -291,7 +291,7 @@ export default function CatalogueGrandPublic() {
                       <SectorIllustration sector={guessSector(c.nom)} className="h-full w-full p-1" />
                     )}
                   </div>
-                  <span className="whitespace-nowrap text-sm font-medium text-foreground group-hover:text-primary">
+                  <span className="whitespace-nowrap text-sm font-medium text-foreground group-hover:text-primary-emphasis">
                     {c.nom}
                   </span>
                 </Link>

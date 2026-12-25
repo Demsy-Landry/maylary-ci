@@ -237,7 +237,7 @@ export default function Index() {
                 key={etape.title}
                 className="carte-reactive rounded-lg border bg-card p-5"
               >
-                <etape.icon className="h-6 w-6 text-primary" />
+                <etape.icon className="h-6 w-6 text-primary-emphasis" />
                 <h3 className="font-display mt-3 font-bold text-foreground">{etape.title}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{etape.text}</p>
               </div>
@@ -262,7 +262,7 @@ export default function Index() {
             <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {ATOUTS_IMPORT.map((atout) => (
                 <div key={atout.title} className="rounded-lg border bg-card p-5">
-                  <atout.icon className="h-6 w-6 text-primary" />
+                  <atout.icon className="h-6 w-6 text-primary-emphasis" />
                   <h3 className="font-display mt-3 font-bold text-foreground">{atout.title}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">{atout.text}</p>
                 </div>
@@ -352,7 +352,7 @@ export default function Index() {
                 key={etape.title}
                 className="carte-reactive rounded-lg border bg-card p-5"
               >
-                <etape.icon className="h-6 w-6 text-primary" />
+                <etape.icon className="h-6 w-6 text-primary-emphasis" />
                 <h3 className="font-display mt-3 font-bold text-foreground">{etape.title}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{etape.text}</p>
               </div>
@@ -368,7 +368,7 @@ export default function Index() {
             <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {ATOUTS_EXPORT.map((atout) => (
                 <div key={atout.title} className="rounded-lg border bg-card p-5">
-                  <atout.icon className="h-6 w-6 text-primary" />
+                  <atout.icon className="h-6 w-6 text-primary-emphasis" />
                   <h3 className="font-display mt-3 font-bold text-foreground">{atout.title}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">{atout.text}</p>
                 </div>

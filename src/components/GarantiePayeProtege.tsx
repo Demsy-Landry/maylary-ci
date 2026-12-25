@@ -20,7 +20,7 @@ export default function GarantiePayeProtege({
 }) {
   return (
     <div className="flex items-start gap-3 rounded-md border border-primary/40 bg-primary/5 p-3">
-      <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+      <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary-emphasis" />
       <div className="min-w-0 text-sm">
         <p className="font-display font-bold text-foreground">Payé, protégé</p>
         {variante === 'client' ? (

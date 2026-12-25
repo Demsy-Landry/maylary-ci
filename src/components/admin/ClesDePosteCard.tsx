@@ -223,7 +223,7 @@ export default function ClesDePosteCard() {
     <Card className="carte-reactive">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 font-display text-base">
-          <KeyRound className="h-4 w-4 text-primary" />
+          <KeyRound className="h-4 w-4 text-primary-emphasis" />
           Clés de poste — applications sans compte
         </CardTitle>
         <CardDescription className="leading-relaxed">
@@ -240,7 +240,7 @@ export default function ClesDePosteCard() {
         {cleEnClair && (
           <div className="rounded-xl border-2 border-primary/50 bg-primary/5 p-4">
             <div className="flex items-start gap-2">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-primary-emphasis" />
               <p className="text-sm font-semibold text-foreground">
                 Copiez cette clé maintenant. Elle ne sera plus jamais affichée.
               </p>

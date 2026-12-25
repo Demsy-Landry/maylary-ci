@@ -222,7 +222,7 @@ export default function ProduitsGestion() {
           <AdminNav />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="trait-anime flex items-center gap-2 font-display text-lg font-bold text-foreground">
-              <Package className="h-5 w-5 text-primary" />
+              <Package className="h-5 w-5 text-primary-emphasis" />
               Admin — Articles du catalogue
             </h1>
             {produits && (

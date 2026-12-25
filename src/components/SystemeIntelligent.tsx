@@ -65,7 +65,7 @@ export default function SystemeIntelligent() {
           className="mt-8 rounded-lg border border-primary/30 bg-primary/[0.04] p-5 sm:p-6"
         >
           <p className="flex items-center gap-2 font-display font-bold text-foreground">
-            <Lock className="h-4 w-4 text-primary" />
+            <Lock className="h-4 w-4 text-primary-emphasis" />
             Ce que l’IA ne décide pas, et ne décidera pas
           </p>
           <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">

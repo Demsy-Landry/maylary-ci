@@ -98,7 +98,7 @@ export default function AdminParametres() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-primary" />
+              <KeyRound className="h-5 w-5 text-primary-emphasis" />
               <CardTitle>Changer mon mot de passe</CardTitle>
             </div>
             <CardDescription>Connecté en tant que {user?.email}</CardDescription>
@@ -237,7 +237,7 @@ function ParametresFacturationCard() {
     <Card>
       <CardHeader>
         <div className="flex items-center gap-2">
-          <ReceiptText className="h-5 w-5 text-primary" />
+          <ReceiptText className="h-5 w-5 text-primary-emphasis" />
           <CardTitle>Facturation — identité de l'entreprise</CardTitle>
         </div>
         <CardDescription>

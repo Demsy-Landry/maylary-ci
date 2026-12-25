@@ -163,7 +163,7 @@ export default function DeclarantClassification() {
       <NavDeclarant />
 
       <main className="entree-page mx-auto max-w-screen-lg px-4 py-8 sm:px-6">
-        <p className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.22em] text-primary">
+        <p className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.22em] text-primary-emphasis">
           <Sparkles className="h-4 w-4" />
           Classification assistée
         </p>
@@ -215,7 +215,7 @@ export default function DeclarantClassification() {
             {quota && !quota.connecte && (
               <Link
                 to="/boutique/compte?retour=/declarant/classer"
-                className="text-xs font-medium text-primary hover:underline"
+                className="text-xs font-medium text-primary-emphasis hover:underline"
               >
                 Connectez-vous pour classer
               </Link>
@@ -238,7 +238,7 @@ export default function DeclarantClassification() {
             {resultat.caracteristiques && (
               <div className="rounded-xl border bg-card p-5">
                 <h3 className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
-                  <FileText className="h-4 w-4 text-primary" />
+                  <FileText className="h-4 w-4 text-primary-emphasis" />
                   1. Ce qui a été retenu de votre description
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -254,13 +254,13 @@ export default function DeclarantClassification() {
             {/* 2. La descente. */}
             <div className="rounded-xl border bg-card p-5">
               <h3 className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
-                <ChevronRight className="h-4 w-4 text-primary" />
+                <ChevronRight className="h-4 w-4 text-primary-emphasis" />
                 2. La descente dans la nomenclature
               </h3>
               <ol className="mt-3 space-y-2">
                 {descente.map((n, i) => (
                   <li key={n.cle} className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 font-display text-xs font-bold text-primary">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 font-display text-xs font-bold text-primary-emphasis">
                       {i + 1}
                     </span>
                     <div className="min-w-0">
@@ -285,7 +285,7 @@ export default function DeclarantClassification() {
             {resultat.raisonnement_rgi && (
               <div className="rounded-xl border border-primary/40 bg-primary/5 p-5">
                 <h3 className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
-                  <Scale className="h-4 w-4 text-primary" />
+                  <Scale className="h-4 w-4 text-primary-emphasis" />
                   3. Les règles appliquées
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-foreground">
@@ -369,7 +369,7 @@ export default function DeclarantClassification() {
             {/* La question du moteur, quand la description ne suffit pas. */}
             {resultat.question && (
               <div className="flex items-start gap-3 rounded-xl border bg-muted/40 p-5">
-                <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-primary-emphasis" />
                 <div>
                   <p className="text-sm font-semibold text-foreground">
                     Il manque une précision pour trancher
@@ -384,7 +384,7 @@ export default function DeclarantClassification() {
             {resultat.notes_declarant && (
               <div className="rounded-xl border bg-card p-5">
                 <h3 className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
-                  <BookOpen className="h-4 w-4 text-primary" />
+                  <BookOpen className="h-4 w-4 text-primary-emphasis" />
                   Ce qu’il faudra prévoir au dossier
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -431,7 +431,7 @@ export default function DeclarantClassification() {
           >
             <span>
               <span className="flex items-center gap-2 font-display text-base font-bold text-foreground">
-                <Scale className="h-4 w-4 text-primary" />
+                <Scale className="h-4 w-4 text-primary-emphasis" />
                 Les six Règles Générales Interprétatives
               </span>
               <span className="mt-0.5 block text-sm text-muted-foreground">
@@ -472,12 +472,12 @@ export default function DeclarantClassification() {
           <section className="mt-10" data-revele>
             <div className="flex items-center justify-between gap-2">
               <h2 className="trait-anime flex items-center gap-2 font-display text-base font-bold text-foreground">
-                <History className="h-4 w-4 text-primary" />
+                <History className="h-4 w-4 text-primary-emphasis" />
                 Vos dernières classifications
               </h2>
               <Link
                 to="/declarant/historique"
-                className="text-xs font-medium text-primary hover:underline"
+                className="text-xs font-medium text-primary-emphasis hover:underline"
               >
                 Tout l’historique
               </Link>

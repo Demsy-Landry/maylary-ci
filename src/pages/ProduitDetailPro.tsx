@@ -228,9 +228,9 @@ export default function ProduitDetailPro() {
             </div>
 
             <div className="min-w-0">
-              {enseigne && <p className="truncate text-sm text-primary">{enseigne.nom}</p>}
+              {enseigne && <p className="truncate text-sm text-primary-emphasis">{enseigne.nom}</p>}
               <h1 className="mt-1 break-words text-2xl font-bold text-foreground">{produit.nom}</h1>
-              <p className="mt-2 text-2xl font-semibold text-primary">
+              <p className="mt-2 text-2xl font-semibold text-primary-emphasis">
                 {paliers.length > 1 && (
                   <span className="mr-1 text-sm font-normal text-muted-foreground">à partir de</span>
                 )}
@@ -280,7 +280,7 @@ export default function ProduitDetailPro() {
                         <span>
                           {plage}
                           {economie > 0 && (
-                            <span className="ml-2 text-xs text-primary">−{economie} %</span>
+                            <span className="ml-2 text-xs text-primary-emphasis">−{economie} %</span>
                           )}
                         </span>
                         <span>{pal.prix_unitaire_fcfa.toLocaleString('fr-FR')} FCFA</span>
@@ -352,7 +352,7 @@ export default function ProduitDetailPro() {
                   </Button>
                 </div>
                 <Button variant="outline" size="icon" onClick={handleToggleFavori} disabled={favoriBusy}>
-                  <Heart className={`h-4 w-4 ${isFavori ? 'fill-primary text-primary' : ''}`} />
+                  <Heart className={`h-4 w-4 ${isFavori ? 'fill-primary text-primary-emphasis' : ''}`} />
                 </Button>
               </div>
 

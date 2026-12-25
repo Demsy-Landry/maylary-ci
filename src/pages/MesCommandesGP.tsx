@@ -236,7 +236,7 @@ export default function MesCommandesGP() {
                       href={detail.url_suivi}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="mt-1 inline-flex items-center gap-1 text-xs text-primary underline"
+                      className="mt-1 inline-flex items-center gap-1 text-xs text-primary-emphasis underline"
                     >
                       Suivre mon colis
                       <ExternalLink className="h-3 w-3" />

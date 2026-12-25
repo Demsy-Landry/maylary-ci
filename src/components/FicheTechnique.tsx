@@ -105,7 +105,7 @@ export default function FicheTechnique(p: Props) {
       <dl className="cascade divide-y">
         {lignes.map((l) => (
           <div key={l.libelle} className="flex items-start gap-3 px-3 py-2.5">
-            <l.icone className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <l.icone className="mt-0.5 h-4 w-4 shrink-0 text-primary-emphasis" aria-hidden="true" />
             <dt className="shrink-0 text-sm text-muted-foreground">{l.libelle}</dt>
             <dd
               className={`min-w-0 flex-1 text-right text-sm font-medium ${

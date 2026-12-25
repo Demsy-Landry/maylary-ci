@@ -123,7 +123,7 @@ function Fiche({
           <button
             type="button"
             onClick={basculer}
-            className="mt-2.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            className="mt-2.5 inline-flex items-center gap-1 text-xs font-medium text-primary-emphasis hover:underline"
           >
             {ouvert ? 'Masquer le détail' : 'Voir qui peut demander et ce que contient le dossier'}
             {ouvert ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
@@ -178,7 +178,7 @@ function Fiche({
                       href={fiche.site_web}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-sm text-primary hover:underline"
+                      className="text-sm text-primary-emphasis hover:underline"
                     >
                       {fiche.site_web}
                     </a>

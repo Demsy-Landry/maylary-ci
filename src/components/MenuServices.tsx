@@ -175,7 +175,7 @@ export default function MenuServices({ surFondSombre = false }: Props) {
                     onClick={() => setOuvert(false)}
                     className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted"
                   >
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-emphasis">
                       <Icone className="h-4 w-4" />
                     </span>
                     <span className="min-w-0">

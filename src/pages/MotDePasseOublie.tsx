@@ -126,9 +126,9 @@ export default function MotDePasseOublie() {
           <CardHeader className="space-y-2 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
               {moment === 'reprendre' ? (
-                <ShieldCheck className="h-6 w-6 text-primary" />
+                <ShieldCheck className="h-6 w-6 text-primary-emphasis" />
               ) : (
-                <KeyRound className="h-6 w-6 text-primary" />
+                <KeyRound className="h-6 w-6 text-primary-emphasis" />
               )}
             </div>
             <CardTitle className="font-display text-xl font-extrabold">

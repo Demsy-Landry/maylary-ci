@@ -159,7 +159,7 @@ export default function PanierDevis() {
                       <p className="truncate text-xs text-muted-foreground">{item.enseigne_nom}</p>
                     )}
                     <p className="truncate font-medium text-foreground">{item.nom}</p>
-                    <p className="text-sm font-semibold text-primary">
+                    <p className="text-sm font-semibold text-primary-emphasis">
                       {item.prix_unitaire_fcfa.toLocaleString('fr-FR')} FCFA
                     </p>
                   </div>
@@ -206,7 +206,7 @@ export default function PanierDevis() {
             <div className="space-y-4 rounded-md border p-4">
               <div>
                 <p className="text-sm text-muted-foreground">Marchandise estimée</p>
-                <p className="text-2xl font-bold text-primary">{totalFcfa.toLocaleString('fr-FR')} FCFA</p>
+                <p className="text-2xl font-bold text-primary-emphasis">{totalFcfa.toLocaleString('fr-FR')} FCFA</p>
                 {/* Même règle qu'en boutique : le prix affiché est celui de la
                     marchandise. Le transport se cote sur l'expédition réelle,
                     et figure comme une ligne à part sur le devis. */}

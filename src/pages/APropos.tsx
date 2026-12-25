@@ -104,7 +104,7 @@ export default function APropos() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/70 to-foreground/20" />
         <div className="relative mx-auto w-full max-w-screen-lg px-4 pb-5 sm:px-6">
-          <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary">
+          <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary-emphasis">
             Dems'Inc — Abidjan, Côte d'Ivoire
           </p>
         </div>
@@ -142,8 +142,8 @@ export default function APropos() {
               to={lien}
               className="group rounded-lg border bg-card p-5 transition hover:border-primary/50 hover:shadow-sm"
             >
-              <Icone className="h-6 w-6 text-primary" />
-              <h3 className="font-display mt-3 font-bold text-foreground group-hover:text-primary">
+              <Icone className="h-6 w-6 text-primary-emphasis" />
+              <h3 className="font-display mt-3 font-bold text-foreground group-hover:text-primary-emphasis">
                 {titre}
               </h3>
               <p className="mt-1.5 text-sm text-muted-foreground">{texte}</p>
@@ -156,7 +156,7 @@ export default function APropos() {
         </h2>
         <div data-revele data-revele-cascade className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="rounded-lg border bg-card p-5">
-            <Lock className="h-6 w-6 text-primary" />
+            <Lock className="h-6 w-6 text-primary-emphasis" />
             <h3 className="font-display mt-3 font-bold text-foreground">Payé, protégé</h3>
             <p className="mt-1.5 text-sm text-muted-foreground">
               Le paiement du fournisseur est retenu jusqu'à ce que vous confirmiez la réception. Ce
@@ -164,7 +164,7 @@ export default function APropos() {
             </p>
           </div>
           <div className="rounded-lg border bg-card p-5">
-            <ShieldCheck className="h-6 w-6 text-primary" />
+            <ShieldCheck className="h-6 w-6 text-primary-emphasis" />
             <h3 className="font-display mt-3 font-bold text-foreground">Aucun taux inventé</h3>
             <p className="mt-1.5 text-sm text-muted-foreground">
               Un droit de douane vient du tarif officiel ou n'est pas affiché. Quand une donnée

@@ -24,7 +24,7 @@ export default function PageIntrouvable() {
       <main className="entree-page flex flex-1 items-center justify-center px-4 py-20">
         <div className="animate-apparition-bas w-full max-w-md text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-            <Compass className="h-8 w-8 text-primary" />
+            <Compass className="h-8 w-8 text-primary-emphasis" />
           </div>
           <h1 className="mt-6 font-display text-2xl font-bold text-foreground">
             Cette page n'existe pas
@@ -47,13 +47,13 @@ export default function PageIntrouvable() {
           </div>
 
           <div className="mt-10 grid gap-2 text-sm">
-            <Link to="/import/nouvelle-demande" className="text-primary hover:underline">
+            <Link to="/import/nouvelle-demande" className="text-primary-emphasis hover:underline">
               Faire importer une marchandise
             </Link>
-            <Link to="/export/nouvelle-demande" className="text-primary hover:underline">
+            <Link to="/export/nouvelle-demande" className="text-primary-emphasis hover:underline">
               Faire exporter une marchandise
             </Link>
-            <Link to="/mon-compte" className="text-primary hover:underline">
+            <Link to="/mon-compte" className="text-primary-emphasis hover:underline">
               Accéder à mon compte
             </Link>
           </div>

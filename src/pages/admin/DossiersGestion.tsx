@@ -174,7 +174,8 @@ export default function DossiersGestion() {
     setBusy(false);
     if (error) return toast.error(error.message);
     const r = data as { clos: boolean; message: string };
-    r.clos ? toast.success(r.message) : toast.error(r.message);
+    if (r.clos) toast.success(r.message);
+    else toast.error(r.message);
     void ouvrirFiche(ouvert.dossier.id);
     void charger();
   };
@@ -188,7 +189,8 @@ export default function DossiersGestion() {
     setBusy(false);
     if (error) return toast.error(error.message);
     const r = data as { archive: boolean; message: string };
-    r.archive ? toast.success(r.message) : toast.error(r.message);
+    if (r.archive) toast.success(r.message);
+    else toast.error(r.message);
     void ouvrirFiche(ouvert.dossier.id);
     void charger();
   };
@@ -226,7 +228,7 @@ export default function DossiersGestion() {
         {/* ---------- Ouvrir un dossier ---------- */}
         <section className="carte-reactive rounded-xl border bg-card p-4 sm:p-5" data-revele>
           <h2 className="flex items-center gap-2 font-display text-base font-bold text-foreground">
-            <Plus className="h-4 w-4 text-primary" />
+            <Plus className="h-4 w-4 text-primary-emphasis" />
             Ouvrir un dossier
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">

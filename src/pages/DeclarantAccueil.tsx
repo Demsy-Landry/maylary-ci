@@ -136,7 +136,7 @@ export default function DeclarantAccueil() {
 
         <div className="relative mx-auto w-full max-w-screen-xl px-4 py-14 sm:px-6 sm:py-20">
           <div className="rideau max-w-2xl">
-            <p className="flex items-center gap-2 font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary sm:text-xs">
+            <p className="flex items-center gap-2 font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary-emphasis sm:text-xs">
               <ShieldCheck className="h-4 w-4" />
               Le Déclarant — Tarif et liquidation douanière
             </p>
@@ -165,11 +165,11 @@ export default function DeclarantAccueil() {
 
             <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-2 text-sm text-white/75">
               <span className="flex items-center gap-2">
-                <FileCheck2 className="h-4 w-4 text-primary" />
+                <FileCheck2 className="h-4 w-4 text-primary-emphasis" />
                 <span className="tabular-nums">6 298 positions tarifaires officielles</span>
               </span>
               <span className="flex items-center gap-2">
-                <Scale className="h-4 w-4 text-primary" />
+                <Scale className="h-4 w-4 text-primary-emphasis" />
                 81 régimes douaniers
               </span>
             </div>
@@ -198,7 +198,7 @@ export default function DeclarantAccueil() {
                 >
                   <div className="flex items-center gap-3">
                     <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10">
-                      <Icone className="h-5 w-5 text-primary" />
+                      <Icone className="h-5 w-5 text-primary-emphasis" />
                     </span>
                     <span className="font-display text-xs font-bold tabular-nums text-muted-foreground">
                       0{i + 1}
@@ -232,7 +232,7 @@ export default function DeclarantAccueil() {
               return (
                 <div key={g.titre} className="flex gap-4">
                   <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                    <Icone className="h-4 w-4 text-primary" />
+                    <Icone className="h-4 w-4 text-primary-emphasis" />
                   </span>
                   <div>
                     <h3 className="font-display text-base font-bold text-foreground">{g.titre}</h3>

@@ -180,7 +180,7 @@ export default function SourcingGP() {
             deux cents pixels de décalage, visibles à l'œil nu. */}
         <div className="relative mx-auto w-full max-w-screen-lg px-4 py-16 sm:px-6 sm:py-20">
           <div className="rideau max-w-xl">
-            <p className="flex items-center gap-2 font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary sm:text-xs">
+            <p className="flex items-center gap-2 font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary-emphasis sm:text-xs">
               <Sparkles className="h-4 w-4" />
               Sourcing sur demande
             </p>
@@ -327,7 +327,7 @@ export default function SourcingGP() {
                   },
                 ].map((e) => (
                   <li key={e.n} className="flex gap-4">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 font-display text-sm font-bold text-primary">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 font-display text-sm font-bold text-primary-emphasis">
                       {e.n}
                     </span>
                     <div>

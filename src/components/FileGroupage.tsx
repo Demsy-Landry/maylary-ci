@@ -31,7 +31,7 @@ export default function FileGroupage({
   return (
     <div className="rounded-md border border-primary/40 bg-primary/5 p-4">
       <div className="flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary-emphasis">
           <Ship className="h-5 w-5" />
         </span>
         <div className="min-w-0">
@@ -48,13 +48,13 @@ export default function FileGroupage({
 
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <p className="flex items-center gap-2 text-sm text-foreground">
-              <Clock className="h-4 w-4 shrink-0 text-primary" />
+              <Clock className="h-4 w-4 shrink-0 text-primary-emphasis" />
               <span>
                 Livraison en <strong>{delaiMin} à {delaiMax} jours</strong>
               </span>
             </p>
             <p className="flex items-center gap-2 text-sm text-foreground">
-              <Users className="h-4 w-4 shrink-0 text-primary" />
+              <Users className="h-4 w-4 shrink-0 text-primary-emphasis" />
               <span>Départ dès que le conteneur est complet</span>
             </p>
           </div>

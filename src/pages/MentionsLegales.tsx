@@ -142,7 +142,7 @@ export default function MentionsLegales() {
             <h2 className="font-display text-lg font-bold text-foreground">Données personnelles</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               Le traitement de vos données est décrit dans notre{' '}
-              <Link to="/confidentialite" className="text-primary hover:underline">
+              <Link to="/confidentialite" className="text-primary-emphasis hover:underline">
                 politique de protection des données
               </Link>{' '}
               : ce que nous collectons, pourquoi, combien de temps, et comment exercer vos droits au
@@ -156,7 +156,7 @@ export default function MentionsLegales() {
               Téléphone : +225 07 67 55 67 65
               <br />
               Email :{' '}
-              <a href="mailto:yaolandry67@gmail.com" className="text-primary hover:underline">
+              <a href="mailto:yaolandry67@gmail.com" className="text-primary-emphasis hover:underline">
                 yaolandry67@gmail.com
               </a>
               <br />

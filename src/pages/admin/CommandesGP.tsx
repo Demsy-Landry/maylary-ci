@@ -409,7 +409,7 @@ export default function AdminCommandesGP() {
                             href={gestion.url_suivi}
                             target="_blank"
                             rel="noreferrer noopener"
-                            className="ml-1 inline-flex items-center gap-0.5 text-primary underline"
+                            className="ml-1 inline-flex items-center gap-0.5 text-primary-emphasis underline"
                           >
                             ouvrir
                             <ExternalLink className="h-3 w-3" />

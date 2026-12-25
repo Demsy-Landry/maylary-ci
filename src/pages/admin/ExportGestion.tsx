@@ -427,7 +427,7 @@ export default function AdminExportGestion() {
                         <button
                           type="button"
                           onClick={calculerAssurance}
-                          className="text-[11px] font-medium text-primary hover:underline"
+                          className="text-[11px] font-medium text-primary-emphasis hover:underline"
                         >
                           Calculer
                         </button>

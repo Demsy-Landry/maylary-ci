@@ -491,7 +491,7 @@ export default function AdminImportGestion() {
                     href={gestion.lien_produit}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                    className="mt-1 inline-flex items-center gap-1 text-xs text-primary-emphasis hover:underline"
                   >
                     Lien produit <ExternalLink className="h-3 w-3" />
                   </a>
@@ -546,7 +546,7 @@ export default function AdminImportGestion() {
                         <button
                           type="button"
                           onClick={calculerAssurance}
-                          className="text-[11px] font-medium text-primary hover:underline"
+                          className="text-[11px] font-medium text-primary-emphasis hover:underline"
                         >
                           Calculer
                         </button>

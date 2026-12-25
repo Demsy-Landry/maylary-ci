@@ -191,7 +191,7 @@ export default function NouvelleDemandeExport() {
         <PublicHeaderImport />
         <main className="entree-page mx-auto max-w-screen-md px-4 py-16 text-center sm:px-6">
           <div className="rounded-lg border bg-card p-8">
-            <Ship className="mx-auto h-8 w-8 text-primary" />
+            <Ship className="mx-auto h-8 w-8 text-primary-emphasis" />
             <h1 className="mt-3 text-xl font-bold text-foreground">Demande d'export envoyée !</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Référence : <span className="font-semibold text-foreground">{referencePublique}</span>
@@ -227,7 +227,7 @@ export default function NouvelleDemandeExport() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/70 to-foreground/20" />
         <div className="relative mx-auto w-full max-w-screen-md px-4 pb-4 sm:px-6">
-          <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary">
+          <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary-emphasis">
             MayLary Group Export — Abidjan
           </p>
         </div>
@@ -476,7 +476,7 @@ export default function NouvelleDemandeExport() {
           {marchandiseRenseignee && (
             <Card className="border-primary/30 bg-primary/5">
               <CardContent className="flex items-start gap-3 pt-6">
-                <Calculator className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                <Calculator className="mt-0.5 h-5 w-5 shrink-0 text-primary-emphasis" />
                 <div>
                   <p className="text-sm font-semibold text-foreground">
                     Droits et taxes à l'exportation :{' '}

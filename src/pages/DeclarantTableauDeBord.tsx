@@ -247,7 +247,7 @@ export default function DeclarantTableauDeBord() {
               {tb.aujourdhui.restant === 0 && (
                 <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   Vous avez atteint votre plafond du jour.
-                  <Link to="/declarant/abonnement" className="font-medium text-primary hover:underline">
+                  <Link to="/declarant/abonnement" className="font-medium text-primary-emphasis hover:underline">
                     Voir les formules
                   </Link>
                 </p>
@@ -267,7 +267,7 @@ export default function DeclarantTableauDeBord() {
                   </h2>
                   <Link
                     to="/declarant/historique"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary-emphasis hover:underline"
                   >
                     Tout l’historique
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -305,7 +305,7 @@ export default function DeclarantTableauDeBord() {
                   </h2>
                   <Link
                     to="/declarant/historique"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary-emphasis hover:underline"
                   >
                     Tout l’historique
                     <ArrowRight className="h-3.5 w-3.5" />

@@ -182,7 +182,7 @@ export default function DeclarantAbonnement() {
                   </p>
 
                   <p className="mt-3 flex items-center gap-1.5 text-sm text-foreground">
-                    <Gauge className="h-4 w-4 text-primary" />
+                    <Gauge className="h-4 w-4 text-primary-emphasis" />
                     <span className="font-semibold tabular-nums">{f.requetes_par_jour}</span>
                     requête{f.requetes_par_jour > 1 ? 's' : ''} assistée
                     {f.requetes_par_jour > 1 ? 's' : ''} par jour
@@ -192,7 +192,7 @@ export default function DeclarantAbonnement() {
                     <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
                       {f.avantages.map((a) => (
                         <li key={a} className="flex items-start gap-2">
-                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary-emphasis" />
                           <span>{a}</span>
                         </li>
                       ))}
@@ -229,7 +229,7 @@ export default function DeclarantAbonnement() {
         <section className="mt-10 grid gap-4 sm:grid-cols-2" data-revele>
           <div className="rounded-xl border bg-muted/30 p-5">
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-foreground">
-              <Sparkles className="h-4 w-4 text-primary" />
+              <Sparkles className="h-4 w-4 text-primary-emphasis" />
               Ce que consomme une requête
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -249,7 +249,7 @@ export default function DeclarantAbonnement() {
             </p>
             <a
               href={`mailto:${CONTACT}?subject=${encodeURIComponent('Le Déclarant — abonnement')}`}
-              className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+              className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary-emphasis hover:underline"
             >
               <Mail className="h-4 w-4" />
               {CONTACT}
