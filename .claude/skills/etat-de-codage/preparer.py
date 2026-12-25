@@ -10,7 +10,7 @@ classements.json  [{"articles": [1, 2], "code_hs", "confiance", "justification_c
 Mêmes champs et même rédaction que le service en ligne : l'écran et les
 impressions ne voient pas la différence.
 """
-import json, re, sys, uuid
+import hashlib, json, re, sys, uuid
 
 dossier, f_lignes, f_classements, sortie = sys.argv[1:]
 uuid.UUID(dossier)
@@ -47,25 +47,49 @@ for c in classements:
             erreurs.append(f'article {n} : absent des lignes à classer')
             continue
         vus.add(n)
-    # La référence, relue dans la base, prouve que le numéro désigne le bon article.
-    refs = {str(n): lignes[n].split(' ')[0] for n in c['articles'] if n in lignes}
-    groupes.append(c | {'articles': refs, 'confiance': c['confiance'] if c['code_hs'] else 'basse'})
+    groupes.append(c | {'articles': ' '.join(str(n) for n in c['articles']), 'confiance': c['confiance'] if c['code_hs'] else 'basse'})
 if oublies := sorted(set(lignes) - vus):
     erreurs.append(f'articles oubliés : {oublies}')
 if erreurs:
     sys.exit('\n'.join(erreurs))
 
-LOT = 16
-for i in range(0, len(groupes), LOT):
-    donnees = json.dumps(groupes[i:i + LOT], ensure_ascii=False, separators=(',', ':'))
-    assert '$codage$' not in donnees
-    open(f'{sortie}/ecrire-{i // LOT + 1}.sql', 'w').write(f"""update app_e08c374bc4_codage_lignes l set
-  hs_code = nullif(c->>'code_hs', ''), confiance = c->>'confiance', justification = c->>'justification_courte',
-  justification_detaillee = {DETAIL},
-  proposition_ia = (c - 'articles') || jsonb_build_object('modele', 'session Claude', 'propose_le', now())
-from jsonb_array_elements($codage${donnees}$codage$::jsonb) c, jsonb_each_text(c->'articles') a(n, ref)
-where l.dossier_id = '{dossier}' and l.numero_ligne = a.n::int and split_part(l.designation, ' ', 1) = a.ref
-  and l.hs_code is null
-returning l.numero_ligne, l.hs_code, l.code_en_base;
+def abreger(texte):
+    """Remplace ce qui se répète par des jetons ~k~ : le SQL se transmet à la main."""
+    if '~' in texte:
+        sys.exit('le caractère ~ est réservé')
+    jetons = []
+    candidats = {f'"{k}":' for c in groupes for k in c} | set(re.findall(r'"(?:[^"\\]|\\.){10,}"', texte))
+    candidats |= {'{"regle":"RGI 1","application":', '{"regle":"RGI 6","application":"Au niveau des sous-positions, le texte retenu est « ',
+                  '"note":"Section XVII, note ', '"position":', '"motif":', '"portee":', ' »."}],', '"À retenir si ', '"À examiner si '}
+    for x in sorted(candidats, key=lambda x: (-len(x), x)):
+        if texte.count(x) >= 2:
+            texte = texte.replace(x, f'~{len(jetons)}~')
+            jetons.append(x)
+    return texte, jetons
+
+
+# L'empreinte des articles prouve que les numéros désignent bien ceux du fichier.
+empreinte = hashlib.md5('|'.join(f'{n} {d}' for n, d in sorted(lignes.items())).encode()).hexdigest()
+corps, jetons = abreger(json.dumps(groupes, ensure_ascii=False, separators=(',', ':')))
+liste = json.dumps(jetons, ensure_ascii=False, separators=(',', ':'))
+assert '$j$' not in corps + liste
+open(f'{sortie}/ecrire.sql', 'w').write(f"""do $x$
+declare t text := $j${corps}$j$; m jsonb := $j${liste}$j$; n int;
+begin
+  if (select md5(string_agg(numero_ligne||' '||designation, '|' order by numero_ligne)) from app_e08c374bc4_codage_lignes
+       where dossier_id = '{dossier}' and hs_code is null) is distinct from '{empreinte}' then
+    raise exception 'Les articles du dossier ont changé depuis le classement.';
+  end if;
+  -- Un jeton peut en contenir d'autres, plus courts donc numérotés après lui.
+  for i in 0..jsonb_array_length(m) - 1 loop t := replace(t, '~'||i||'~', m->>i); end loop;
+  update app_e08c374bc4_codage_lignes l set
+    hs_code = nullif(c->>'code_hs', ''), confiance = c->>'confiance', justification = c->>'justification_courte',
+    justification_detaillee = {DETAIL},
+    proposition_ia = (c - 'articles') || jsonb_build_object('modele', 'session Claude', 'propose_le', now())
+  from jsonb_array_elements(t::jsonb) c
+  where l.dossier_id = '{dossier}' and l.numero_ligne = any (string_to_array(c->>'articles', ' ')::int[]) and l.hs_code is null;
+  get diagnostics n = row_count;
+  if n <> {len(vus)} then raise exception '% lignes au lieu de {len(vus)}', n; end if;
+end $x$;
 """)
-print(f"{len(vus)} articles, {sum(len(g['articles']) for g in groupes if not g['code_hs'])} sans code, {-(-len(groupes) // LOT)} fichier(s) à exécuter")
+print(f"{len(vus)} articles, {sum(len(c['articles']) for c in classements if not c['code_hs'])} sans code")

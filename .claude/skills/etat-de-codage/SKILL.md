@@ -16,7 +16,7 @@ Les consignes de lecture (`CONSIGNE_EXTRACTION`) et de classement (`CONSIGNE_CLA
    - Dossier sans lignes : préparer l'inscription avec la fonction SQL `app_e08c374bc4_codage_inscrire`. Elle EFFACE les lignes existantes : ne jamais l'appeler sur un dossier qui en a.
    - Dossier déjà rempli (packing list arrivée après) : mettre à jour les seuls poids, ligne par ligne.
 3. **Lister les articles sans code**, puis lire pour les positions en jeu les lignes de `app_e08c374bc4_tec_dd_reference`, les notes de `app_e08c374bc4_sh_notes_legales` et, pour les sections IX à XXI, `app_e08c374bc4_sh_pdf_texte`.
-4. **Classer par groupes** d'articles de même nature, puis lancer `preparer.py`, qui contrôle le tout et écrit le SQL, en un ou plusieurs fichiers à exécuter dans l’ordre.
+4. **Classer par groupes** d'articles de même nature, puis lancer `preparer.py`, qui contrôle le tout et écrit `ecrire.sql`. Tout passe ou rien : relire ensuite les lignes dans la base.
 5. **Vérifier avant d'écrire** : chaque code doit exister dans la base. Montrer au déclarant les codes, les doutes et les articles sans code.
 6. **Demander l'accord**, écrire, puis relire la base et dire ce qui a été écrit. C'est la base de production.
 7. Dire ce qui manque pour calculer les droits : poids brut par article, fret, assurance, taux de change.
