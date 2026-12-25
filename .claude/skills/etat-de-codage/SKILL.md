@@ -1,0 +1,30 @@
+---
+name: etat-de-codage
+description: Remplir un dossier « État de codage » de Maylary depuis la session Claude du déclarant, sans passer par l'API payante. À utiliser quand l'utilisateur donne une facture, une packing list ou un connaissement et demande de coder, classer ou compléter SON dossier.
+---
+
+# État de codage, à la main de Claude
+
+Usage personnel du déclarant, sur ses propres dossiers. Les clients de l'application passent, eux, par le service en ligne `app_e08c374bc4_etat_codage`.
+
+Les consignes de lecture (`CONSIGNE_EXTRACTION`) et de classement (`CONSIGNE_CLASSEMENT`) sont dans `supabase/functions/app_e08c374bc4_etat_codage/index.ts`. Les lire et les suivre : même méthode, même résultat.
+
+## Déroulé
+
+1. **Trouver le dossier.** Il se crée dans l'application. Le chercher par référence dans `app_e08c374bc4_codage_dossiers` ; s'il y en a plusieurs, demander lequel. Ne jamais toucher au dossier d'un autre compte, ni à un dossier `valide`.
+2. **Lire les pièces** fournies dans la conversation, page par page, en images. Recouper le total des lignes avec le pied de facture.
+   - Dossier sans lignes : préparer l'inscription avec la fonction SQL `app_e08c374bc4_codage_inscrire`. Elle EFFACE les lignes existantes : ne jamais l'appeler sur un dossier qui en a.
+   - Dossier déjà rempli (packing list arrivée après) : mettre à jour les seuls poids, ligne par ligne.
+3. **Lister les articles sans code**, puis lire pour les positions en jeu les lignes de `app_e08c374bc4_tec_dd_reference`, les notes de `app_e08c374bc4_sh_notes_legales` et, pour les sections IX à XXI, `app_e08c374bc4_sh_pdf_texte`.
+4. **Classer par groupes** d'articles de même nature, puis lancer `preparer.py`, qui contrôle le tout et écrit le SQL, en un ou plusieurs fichiers à exécuter dans l’ordre.
+5. **Vérifier avant d'écrire** : chaque code doit exister dans la base. Montrer au déclarant les codes, les doutes et les articles sans code.
+6. **Demander l'accord**, écrire, puis relire la base et dire ce qui a été écrit. C'est la base de production.
+7. Dire ce qui manque pour calculer les droits : poids brut par article, fret, assurance, taux de change.
+
+## Règles
+
+- Un poids, un fret ou une assurance absents des pièces restent vides. Ne jamais les répartir ni les estimer.
+- Un code absent de la base ne s'écrit pas : laisser vide et nommer la position à consulter.
+- Le taux vient de la base, jamais de Claude.
+- Ne jamais cocher la confirmation (`hs_code_valide_par_humain`) : elle appartient au déclarant, dans l'application.
+- Aucune donnée client (factures, noms, listes d'articles) dans le dépôt : fichiers de travail dans le dossier temporaire seulement.
