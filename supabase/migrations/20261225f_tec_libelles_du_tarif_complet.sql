@@ -2351,3 +2351,18 @@ update app_e08c374bc4_tec_dd_reference t
   ) as v(code_hs, designation)
  where t.code_hs = v.code_hs
    and t.designation is distinct from v.designation;
+
+-- Les copies du libellé du tarif suivent. Une ligne déjà confirmée par un
+-- déclarant garde le libellé qu'il a eu sous les yeux.
+update app_e08c374bc4_codage_lignes l
+   set libelle_sh = t.designation
+  from app_e08c374bc4_tec_dd_reference t
+ where t.code_hs = l.hs_code
+   and l.libelle_sh is distinct from t.designation
+   and not l.hs_code_valide_par_humain;
+
+update app_e08c374bc4_classements_reference c
+   set designation_tec = t.designation
+  from app_e08c374bc4_tec_dd_reference t
+ where t.code_hs = c.code_hs
+   and c.designation_tec is distinct from t.designation;
