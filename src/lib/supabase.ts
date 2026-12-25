@@ -117,6 +117,13 @@ export const PARAMETRES_INCOTERM_TABLE = 'app_e08c374bc4_parametres_incoterm';
 export const COMMANDES_GP_TABLE = 'app_e08c374bc4_commandes_gp';
 export const LIGNES_COMMANDE_GP_TABLE = 'app_e08c374bc4_lignes_commande_gp';
 export const HISTORIQUE_COMMANDE_GP_TABLE = 'app_e08c374bc4_historique_statut_commande_gp';
+/**
+ * Cotations de fret maritime obtenues auprès des transitaires.
+ *
+ * Réservée à l'administration par sa politique d'accès : le client voit le
+ * montant sur sa facture, jamais le transitaire ni nos conditions.
+ */
+export const FRET_GROUPAGE_COTATIONS_TABLE = 'app_e08c374bc4_fret_groupage_cotations';
 export const PROSPECTION_FOURNISSEURS_TABLE = 'app_e08c374bc4_prospection_fournisseurs';
 
 export const DEMANDES_IMPORT_TABLE = 'app_e08c374bc4_demandes_import';
@@ -159,7 +166,7 @@ export const COLONNES_DEMANDE_EXPORT_CLIENT =
   'id, user_id, reference_publique, statut, description_produit, pays_destination, acheteur_destinataire, contact_acheteur, photos, quantite, incoterm, mode_transport, transporteur_souhaite, delai_souhaite, notes_client, poids_estime_kg, volume_estime_m3, valeur_marchandise_estimee_fcfa, estimation_indicative_fcfa, montant_total_devis_fcfa, commentaire_admin_devis, created_at, updated_at, demonstration';
 
 export const COLONNES_COMMANDE_GP_CLIENT =
-  'id, user_id, reference_publique, statut, mode_paiement, montant_total_fcfa, nom_destinataire, telephone_destinataire, adresse_livraison, ville_livraison, notes_client, created_at, updated_at, numero_suivi, transporteur_suivi, suivi_maj_le, url_suivi, remise_groupage_fcfa, fret_facture_articles_fcfa, transporteur_choisi, supplement_transporteur_fcfa, delai_transporteur, canal_paiement_declare, reference_transaction, preuve_paiement_chemin, paiement_declare_le, montant_recu_fcfa, paiement_confirme_le, paiement_confirme_par, note_reglement, montant_declare_fcfa, livree_le, reception_confirmee_le, reception_confirmee_par';
+  'id, user_id, reference_publique, statut, mode_paiement, montant_total_fcfa, nom_destinataire, telephone_destinataire, adresse_livraison, ville_livraison, notes_client, created_at, updated_at, numero_suivi, transporteur_suivi, suivi_maj_le, url_suivi, remise_groupage_fcfa, fret_facture_articles_fcfa, transporteur_choisi, supplement_transporteur_fcfa, delai_transporteur, fret_groupage_fcfa, fret_groupage_demande_le, fret_groupage_recu_le, canal_paiement_declare, reference_transaction, preuve_paiement_chemin, paiement_declare_le, montant_recu_fcfa, paiement_confirme_le, paiement_confirme_par, note_reglement, montant_declare_fcfa, livree_le, reception_confirmee_le, reception_confirmee_par';
 
 export const COLONNES_LIGNE_COMMANDE_GP_CLIENT =
   'id, commande_id, produit_id, nom_produit, quantite, prix_unitaire_fcfa, sous_total, vendeur_id, taux_commission_applique, commission_fcfa, net_vendeur_fcfa';
@@ -343,6 +350,16 @@ export const ORIGINE_PRODUIT_DESCRIPTIONS: Record<OrigineProduit, string> = {
 export type Fiabilite = 'a_verifier' | 'fiable' | 'tres_fiable';
 export type ModePaiement = 'virement' | 'mobile_money';
 export type StatutCommandeGP =
+  /*
+   * Une commande qui part par la mer commence ici, et n'est PAS payable.
+   *
+   * Le fret de groupage ne se cote pas chez le transporteur express : il se
+   * demande au transitaire, au cas par cas. Tant qu'il n'est pas connu, un
+   * total serait un chiffre inventé — et une fois le client payé, on ne
+   * revient jamais dessus. La commande attend donc, puis le client reçoit une
+   * facture complète : articles et transport réunis, payée une seule fois.
+   */
+  | 'en_attente_cotation_fret'
   | 'en_attente_paiement'
   | 'paiement_recu_verification'
   | 'paiement_confirme'
@@ -366,6 +383,7 @@ export const FIABILITE_LABELS: Record<Fiabilite, string> = {
 };
 
 export const STATUT_COMMANDE_GP_LABELS: Record<StatutCommandeGP, string> = {
+  en_attente_cotation_fret: 'Transport en cours de chiffrage',
   en_attente_paiement: 'En attente de paiement',
   paiement_recu_verification: 'Paiement reçu — vérification en cours',
   paiement_confirme: 'Paiement confirmé',
@@ -377,6 +395,14 @@ export const STATUT_COMMANDE_GP_LABELS: Record<StatutCommandeGP, string> = {
 
 /** Message affiché au client pour chaque statut, dans le suivi de commande. */
 export const STATUT_COMMANDE_GP_MESSAGES: Record<StatutCommandeGP, string> = {
+  /*
+   * Ce message doit faire trois choses à la fois : rassurer, expliquer
+   * pourquoi il n'y a pas encore de total, et promettre une seule facture.
+   * Le client ne doit surtout pas croire qu'il a quelque chose à payer
+   * maintenant, ni craindre qu'on lui réclame un supplément plus tard.
+   */
+  en_attente_cotation_fret:
+    "Vos articles voyagent par groupage maritime. Nous demandons le prix du transport à notre transitaire, puis nous vous envoyons votre facture complète — articles et transport réunis. Vous ne payez qu'une fois, et rien ne vous sera réclamé en plus ensuite.",
   en_attente_paiement:
     "En attente de votre paiement. Une fois réglé, cliquez sur « J'ai payé » pour nous en informer.",
   paiement_recu_verification:
@@ -771,6 +797,23 @@ export interface CommandeGP {
   /** Écart payé par rapport à la livraison économique, déjà comprise dans les prix. */
   supplement_transporteur_fcfa: number;
   delai_transporteur: string | null;
+
+  /* --- Fret de groupage, demandé au transitaire ------------------------- */
+  /**
+   * Transport maritime obtenu du transitaire, en FCFA.
+   *
+   * Null tant qu'il n'est pas connu : on n'annonce jamais un fret de groupage
+   * avant de l'avoir vérifié. Dès qu'il est saisi, la base l'ajoute au total
+   * et ouvre le paiement — le client reçoit alors une facture complète, et ce
+   * montant ne bougera plus.
+   *
+   * Le nom du transitaire et les conditions de la cotation ne sont PAS ici :
+   * ils vivent dans une table réservée à l'administration. Le client voit ce
+   * qu'il paie, jamais d'où nous le tenons.
+   */
+  fret_groupage_fcfa: number | null;
+  fret_groupage_demande_le: string | null;
+  fret_groupage_recu_le: string | null;
 
   /* --- Règlement -------------------------------------------------------- */
   /** Canal par lequel le client dit avoir payé (« Wave », « Ecobank »…). */

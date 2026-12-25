@@ -44,6 +44,7 @@ const FACTURE_DISPONIBLE: StatutCommandeGP[] = [
 ];
 
 const STATUT_BADGE_VARIANT: Record<StatutCommandeGP, 'default' | 'secondary' | 'outline' | 'destructive'> = {
+  en_attente_cotation_fret: 'outline',
   en_attente_paiement: 'secondary',
   paiement_recu_verification: 'outline',
   paiement_confirme: 'default',
@@ -161,10 +162,20 @@ export default function MesCommandesGP() {
               <div key={c.id} className="flex items-center justify-between gap-3 p-3">
                 <div className="min-w-0">
                   <p className="font-medium text-foreground">{c.reference_publique}</p>
+                  {/*
+                    * TANT QUE LE TRANSPORT N'EST PAS CHIFFRÉ, ON N'ANNONCE PAS DE TOTAL.
+                    *
+                    * Le montant en base ne porte alors que les articles. L'afficher
+                    * reviendrait à annoncer un prix qui va augmenter — exactement ce
+                    * qu'on s'interdit. Le client lira son total une seule fois, complet,
+                    * et c'est celui-là qu'il paiera.
+                    */}
                   <p className="text-xs text-muted-foreground">
                     {new Date(c.created_at).toLocaleDateString('fr-FR')} ·{' '}
-                    {c.montant_total_fcfa.toLocaleString('fr-FR')} FCFA ·{' '}
-                    {MODE_PAIEMENT_LABELS[c.mode_paiement]}
+                    {c.statut === 'en_attente_cotation_fret'
+                      ? 'Total en attente du prix du transport'
+                      : `${c.montant_total_fcfa.toLocaleString('fr-FR')} FCFA`}{' '}
+                    · {MODE_PAIEMENT_LABELS[c.mode_paiement]}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -263,9 +274,26 @@ export default function MesCommandesGP() {
                     </div>
                   ))}
                 </div>
-                <p className="mt-2 text-right text-sm font-semibold">
-                  Total : {detail.montant_total_fcfa.toLocaleString('fr-FR')} FCFA
-                </p>
+                {detail.statut === 'en_attente_cotation_fret' ? (
+                  <p className="mt-2 text-right text-sm text-muted-foreground">
+                    Sous-total articles :{' '}
+                    <span className="font-semibold text-foreground">
+                      {detail.montant_total_fcfa.toLocaleString('fr-FR')} FCFA
+                    </span>
+                    <br />
+                    Le transport s'ajoutera dès que notre transitaire nous aura répondu.
+                  </p>
+                ) : (
+                  <p className="mt-2 text-right text-sm font-semibold">
+                    Total : {detail.montant_total_fcfa.toLocaleString('fr-FR')} FCFA
+                    {detail.fret_groupage_fcfa != null && (
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        dont {detail.fret_groupage_fcfa.toLocaleString('fr-FR')} FCFA de
+                        transport maritime
+                      </span>
+                    )}
+                  </p>
+                )}
               </div>
 
               {/* La garantie passe avant la notation : on demande d'abord si le
