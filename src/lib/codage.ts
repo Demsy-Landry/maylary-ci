@@ -25,16 +25,126 @@ export const TYPES_DOCUMENT: { code: TypeDocument; libelle: string }[] = [
   { code: 'autre', libelle: 'Autre pièce' },
 ];
 
-/** Les cases de la fiche qui n'entrent dans aucun calcul. */
-export const CASES_ENTETE = [
-  { cle: 'bureau', libelle: 'Bureau' },
-  { cle: 'procedure', libelle: 'Procédure' },
-  { cle: 'repertoire', libelle: 'Répertoire' },
-  { cle: 'importateur_rc', libelle: 'N° RC importateur / exportateur réel' },
-  { cle: 'ds_precedente', libelle: 'D.S. précédente' },
-  { cle: 'transport', libelle: 'Transport' },
-  { cle: 'reglement_financier', libelle: 'Règlement financier' },
-] as const;
+/** Les cases du formulaire qui n'entrent dans aucun calcul, dans son ordre. */
+export const RUBRIQUES_FORMULAIRE: { titre: string; cases: { cle: string; libelle: string }[] }[] = [
+  {
+    titre: 'Déclaration',
+    cases: [
+      { cle: 'bureau', libelle: 'Bureau' },
+      { cle: 'procedure', libelle: 'Procédure' },
+      { cle: 'repertoire', libelle: 'Répertoire' },
+      { cle: 'importateur_rc', libelle: 'N° RC importateur / exportateur réel' },
+      { cle: 'importateur_adresse', libelle: "Adresse ou B.P. de l'importateur" },
+    ],
+  },
+  {
+    titre: "Fournisseur à l'étranger",
+    cases: [
+      { cle: 'fournisseur_tcr', libelle: 'N° agrément à la T.C.R.' },
+      { cle: 'fournisseur_pays', libelle: 'Pays (DE, FR…)' },
+      { cle: 'fournisseur_adresse', libelle: 'Adresse ou B.P. du fournisseur' },
+    ],
+  },
+  {
+    titre: 'D.S. précédente',
+    cases: [
+      { cle: 'ds_type', libelle: 'Type' },
+      { cle: 'ds_numero', libelle: 'N° de déclaration' },
+      { cle: 'ds_bureau', libelle: 'Bureau' },
+      { cle: 'ds_date', libelle: 'Date (JJ/MM/AAAA)' },
+    ],
+  },
+  {
+    titre: 'Réf. CEAO précédente',
+    cases: [
+      { cle: 'ceao_type', libelle: 'Type' },
+      { cle: 'ceao_numero', libelle: 'N° de déclaration' },
+      { cle: 'ceao_bureau', libelle: 'Bureau' },
+      { cle: 'ceao_date', libelle: 'Date (JJ/MM/AAAA)' },
+    ],
+  },
+  {
+    titre: 'Transport',
+    cases: [
+      { cle: 'transport_lieu', libelle: 'Lieu de chargement' },
+      { cle: 'transport_titre', libelle: 'N° titre de transport' },
+      { cle: 'transport_vol', libelle: 'N° escale / vol' },
+      { cle: 'transport_date', libelle: 'Date (JJ/MM/AAAA)' },
+      { cle: 'transport_mode', libelle: 'Mode' },
+      { cle: 'transport_moyen', libelle: 'Identification du moyen de transport' },
+      { cle: 'transport_nationalite', libelle: 'Nationalité' },
+    ],
+  },
+  {
+    titre: 'Bureaux et magasin',
+    cases: [
+      { cle: 'bureau_frontiere', libelle: 'Bureau frontière' },
+      { cle: 'bureau_destination', libelle: 'Bureau de destination' },
+      { cle: 'provenance', libelle: 'Provenance' },
+      { cle: 'destination_finale', libelle: 'Destination finale' },
+      { cle: 'magasin', libelle: 'N° de magasin' },
+      { cle: 'entrepot', libelle: 'Entrepôt' },
+      { cle: 'convention_at', libelle: "N° convention d'AT" },
+      { cle: 'duree_regime', libelle: 'Durée du régime (mois)' },
+      { cle: 'amortissement', libelle: 'Amortissement (années)' },
+    ],
+  },
+  {
+    titre: 'Règlement financier',
+    cases: [
+      { cle: 'nature_contrat', libelle: 'Nature du contrat (CFR, FOB…)' },
+      { cle: 'relation_acheteur', libelle: 'Relation acheteur / vendeur' },
+      { cle: 'banque', libelle: 'Banque domiciliataire' },
+      { cle: 'domiciliation', libelle: 'N° du dossier de domiciliation' },
+      { cle: 'mode_reglement', libelle: 'Mode de règlement' },
+      { cle: 'montant_transfert', libelle: 'Montant du transfert' },
+      { cle: 'pays_transfert', libelle: 'Pays de transfert' },
+      { cle: 'titulaire_rc', libelle: 'Titulaire du dossier : N° RC' },
+      { cle: 'titulaire_nom', libelle: 'Titulaire : raison sociale' },
+      { cle: 'titulaire_adresse', libelle: 'Titulaire : adresse ou B.P.' },
+    ],
+  },
+  {
+    titre: 'Numéros',
+    cases: [
+      { cle: 'numero_travail', libelle: 'N° de travail' },
+      { cle: 'numero_enregistrement', libelle: "N° d'enregistrement" },
+      { cle: 'numero_dossier', libelle: 'N° dossier' },
+      { cle: 'date_declaration', libelle: 'Date (JJ/MM/AAAA)' },
+    ],
+  },
+];
+
+/** « 25/12/2026 », « 25-12-26 » ou « 2026-12-25 » : 251226. */
+export function dateSixChiffres(saisie: string): string {
+  const iso = /^\s*(\d{4})-(\d{2})-(\d{2})\s*$/.exec(saisie);
+  if (iso) return iso[3] + iso[2] + iso[1].slice(2);
+  const parties = saisie.trim().split(/\D+/).filter(Boolean);
+  const c = parties.length === 3 ? parties.map((p) => p.padStart(2, '0')).join('') : parties.join('');
+  return c.length === 8 ? c.slice(0, 4) + c.slice(6) : c.slice(0, 6);
+}
+
+/**
+ * Un total réparti au prorata, en montants ronds dont la somme est exacte.
+ *
+ * Arrondir chaque ligne séparément donne une colonne qui ne retombe pas sur
+ * son total. Les unités perdues vont aux lignes qui en ont perdu le plus.
+ * Pour l'affichage seulement : la liquidation garde les montants non arrondis.
+ */
+export function repartir(total: number, poids: number[]): number[] {
+  const somme = poids.reduce((s, p) => s + p, 0);
+  if (somme <= 0) return poids.map(() => 0);
+  const pas = Number.isInteger(total) ? 1 : 100;
+  const exactes = poids.map((p) => (total * pas * p) / somme);
+  const parts = exactes.map(Math.floor);
+  const reste = Math.round(total * pas) - parts.reduce((s, p) => s + p, 0);
+  exactes
+    .map((e, i) => ({ i, perdu: e - parts[i] }))
+    .sort((a, b) => b.perdu - a.perdu || a.i - b.i)
+    .slice(0, reste)
+    .forEach(({ i }) => (parts[i] += 1));
+  return parts.map((p) => p / pas);
+}
 
 export interface LiquidationCodage extends Liquidation {
   conversion: {

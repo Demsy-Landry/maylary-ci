@@ -2,14 +2,11 @@ import { jsPDF } from 'jspdf';
 import { ENCRE, GRIS, GRIS_CLAIR, chiffre } from '@/lib/facture-pdf';
 import { taxesOrdonnees } from '@/lib/declaration';
 import { MENTION_CODAGE, codeCorrige, type DossierCodage, type LigneCodage } from '@/lib/codage';
+import { decimal, dessinerArticles, dessinerDeclaration, net } from '@/lib/codage-formulaire';
 
 /**
- * La fiche « État de codage » et ses annexes.
- *
- * Même parti que la déclaration (declaration-pdf.ts) : chaque case dans un
- * cadre, chiffres en gras, aucun sceau imité. Le fret s'affiche dans la devise
- * de la facture et l'assurance en XOF, comme sur la fiche remplie à la main ;
- * les notes de calcul portent les montants convertis.
+ * La fiche « État de codage » : les deux feuilles du formulaire papier
+ * (codage-formulaire.ts), puis la liquidation et les justifications.
  */
 const MARGE = 12;
 const LARGEUR = 210;
@@ -17,35 +14,50 @@ const HAUTEUR = 297;
 const UTILE = LARGEUR - 2 * MARGE;
 const BAS = HAUTEUR - 18;
 
-/**
- * Les polices PDF standard ne connaissent qu'un jeu restreint de caractères.
- * Les autres s'impriment en signes sans rapport, ce qui sur un document
- * douanier se lit comme une erreur de fond.
- */
-const net = (s: string) =>
-  s
-    .replace(/[\u00a0\u2000-\u200b\u202f\u2060]/g, ' ')
-    .replace(/[\u2010\u2011\u2212]/g, '-')
-    .replace(/\u2192/g, '->')
-    .replace(/\u2264/g, '<=')
-    .replace(/\u2265/g, '>=')
-    .replace(/[^\n\u0020-\u00ff\u0152\u0153\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026\u20ac]/g, '?');
-
-const decimal = (n: number | null | undefined) =>
-  n === null || n === undefined
-    ? '—'
-    : n.toFixed(2).replace(/\.?0+$/, '').replace('.', ',').replace(/\B(?=(\d{3})+(?=,|$))/g, ' ');
-
 interface Colonne {
   titre: string;
   largeur: number;
   droite?: boolean;
 }
 
-export function construireFicheCodage(d: DossierCodage, lignes: LigneCodage[], regime: string): jsPDF {
+/** La mention obligatoire et la pagination, une fois le nombre de pages connu. */
+function piedDePage(doc: jsPDF, brouillon = false) {
+  const pages = doc.getNumberOfPages();
+  for (let p = 1; p <= pages; p += 1) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    doc.setTextColor(...ENCRE);
+    doc.text(net(`${brouillon ? 'BROUILLON — codes non confirmés. ' : ''}${MENTION_CODAGE}`), LARGEUR / 2, HAUTEUR - 11, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6);
+    doc.setTextColor(...GRIS);
+    doc.text(`Établi avec MayLary Group — page ${p} / ${pages}`, LARGEUR / 2, HAUTEUR - 7.5, { align: 'center' });
+  }
+}
+
+/** Le formulaire vierge, à remplir à la main. */
+export function construireModeleVierge(): jsPDF {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  dessinerDeclaration(doc, null);
+  doc.addPage();
+  dessinerArticles(doc, null, []);
+  piedDePage(doc);
+  return doc;
+}
+
+/** `annexes` à faux : les seules feuilles du formulaire, pour l'impression. */
+export function construireFicheCodage(d: DossierCodage, lignes: LigneCodage[], regime: string, annexes = true): jsPDF {
   const liq = d.liquidation;
   if (!liq) throw new Error('Liquidez le dossier avant d’imprimer la fiche.');
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  dessinerDeclaration(doc, d);
+  doc.addPage();
+  dessinerArticles(doc, d, lignes);
+  if (!annexes) {
+    piedDePage(doc, d.statut !== 'valide');
+    return doc;
+  }
   let y = 0;
 
   const ecrire = (taille: number, gras = false, couleur = ENCRE) => {
@@ -134,44 +146,11 @@ export function construireFicheCodage(d: DossierCodage, lignes: LigneCodage[], r
     y += 3;
   };
 
+  doc.addPage();
   enTete();
-
-  // ---------- En-tête ----------
-  const e = d.entete;
-  titre('Identification', 12);
-  rangee([['Régime statistique', regime], ['Bureau', e.bureau ?? '']]);
-  rangee([['Procédure', e.procedure ?? ''], ['Répertoire', e.repertoire ?? ''], ['D.S. précédente', e.ds_precedente ?? '']]);
-  rangee([['Importateur / exportateur réel — raison sociale', d.destinataire ?? ''], ['N° RC', e.importateur_rc ?? '']], 15);
-  rangee([["Fournisseur à l'étranger", d.expediteur ?? '']], 15);
-  rangee([['Transport', e.transport ?? ''], ['Règlement financier', e.reglement_financier ?? ''], ['Nombre de colis', d.nombre_colis === null ? '' : String(d.nombre_colis)]]);
-
-  // ---------- Articles ----------
   const c = liq.conversion;
-  const net_total = lignes.every((l) => l.poids_net !== null) ? lignes.reduce((s, l) => s + (l.poids_net ?? 0), 0) : null;
-  titre('Articles', 14);
-  tableau(
-    [
-      { titre: 'N°', largeur: 10 },
-      { titre: 'Tarif (SH)', largeur: 28 },
-      { titre: 'Origine', largeur: 20 },
-      { titre: 'Poids brut (kg)', largeur: 25, droite: true },
-      { titre: 'Poids net (kg)', largeur: 25, droite: true },
-      { titre: `FOB (${c.devise})`, largeur: 28, droite: true },
-      { titre: `Fret (${c.devise})`, largeur: 24, droite: true },
-      { titre: 'Assurance (XOF)', largeur: 26, droite: true },
-    ],
-    lignes.map((l, i) => [
-      String(i + 1),
-      l.hs_code ?? '',
-      (l.origine ?? '—').slice(0, 12),
-      decimal(l.poids_brut),
-      decimal(l.poids_net),
-      decimal(l.valeur_fob),
-      chiffre((c.fret_devise * (l.poids_brut ?? 0)) / c.poids_lignes_kg),
-      chiffre(liq.lignes[i].assurance_fcfa),
-    ]),
-    ['', 'TOTAUX', '', decimal(c.poids_lignes_kg), decimal(net_total), decimal(c.fob_devise), decimal(c.fret_devise), chiffre(liq.globaux.assurance_total_fcfa)],
-  );
+  titre('Régime statistique', 12);
+  rangee([['Régime', regime], ['Importateur', d.destinataire ?? ''], ['Fournisseur', d.expediteur ?? '']], 15);
 
   // ---------- Notes de calcul ----------
   const g = liq.globaux;
@@ -257,17 +236,7 @@ export function construireFicheCodage(d: DossierCodage, lignes: LigneCodage[], r
     y += 5;
   });
 
-  // Le pied vient en dernier : c'est seulement ici qu'on connaît le nombre de pages.
-  const pages = doc.getNumberOfPages();
-  for (let p = 1; p <= pages; p += 1) {
-    doc.setPage(p);
-    cadre(0.2);
-    doc.line(MARGE, HAUTEUR - 14, LARGEUR - MARGE, HAUTEUR - 14);
-    ecrire(6.8, true);
-    doc.text(net(MENTION_CODAGE), LARGEUR / 2, HAUTEUR - 10, { align: 'center' });
-    ecrire(6, false, GRIS);
-    doc.text(`Établi avec MayLary Group — page ${p} / ${pages}`, LARGEUR / 2, HAUTEUR - 6.5, { align: 'center' });
-  }
+  piedDePage(doc, d.statut !== 'valide');
   return doc;
 }
 
@@ -275,3 +244,18 @@ const decimal3 = (n: number) => String(n).replace('.', ',');
 
 export const nomFicheCodage = (reference: string | null) =>
   `etat-de-codage-${(reference || 'dossier').replace(/[^\w-]+/g, '-')}.pdf`;
+
+/**
+ * Ouvre un PDF prêt à imprimer.
+ *
+ * L'onglet s'ouvre pendant le clic, avant de construire le PDF : ouvert après,
+ * le navigateur le prendrait pour une publicité. S'il est refusé quand même,
+ * le fichier se télécharge.
+ */
+export function envoyerImpression(onglet: Window | null, pdf: jsPDF, nom: string) {
+  if (!onglet || onglet.closed) return void pdf.save(nom);
+  pdf.autoPrint();
+  const url = URL.createObjectURL(pdf.output('blob'));
+  onglet.location.href = url;
+  setTimeout(() => URL.revokeObjectURL(url), 600_000);
+}

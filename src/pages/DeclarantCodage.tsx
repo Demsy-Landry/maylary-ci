@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Copy, FileStack, Lock, Plus, Search, Trash2 } from 'lucide-react';
+import { Copy, FileStack, Lock, Plus, Printer, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import PublicHeaderGP from '@/components/PublicHeaderGP';
 import NavDeclarant from '@/components/NavDeclarant';
@@ -112,6 +112,17 @@ export default function DeclarantCodage() {
     setDossiers((liste) => (liste ?? []).filter((x) => x.id !== d.id));
   };
 
+  const imprimerModele = async () => {
+    const onglet = window.open('', '_blank');
+    try {
+      const { construireModeleVierge, envoyerImpression } = await import('@/lib/codage-pdf');
+      envoyerImpression(onglet, construireModeleVierge(), 'etat-de-codage-vierge.pdf');
+    } catch {
+      onglet?.close();
+      toast.error('Le modèle n’a pas pu être préparé. Rechargez la page.');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <PublicHeaderGP />
@@ -125,6 +136,10 @@ export default function DeclarantCodage() {
               vérifié au tarif, puis la liquidation est calculée. {MENTION_CODAGE}
             </p>
           </div>
+          <Button variant="outline" onClick={imprimerModele}>
+            <Printer className="mr-1.5 h-4 w-4" />
+            Imprimer un modèle vierge
+          </Button>
           {user && (
             <Button className="bouton-anime" onClick={creer} disabled={occupe}>
               <Plus className="mr-1.5 h-4 w-4" />

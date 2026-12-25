@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Download, FileText, Loader2, Lock, Plus, Search,
+  AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Download, FileText, Loader2, Lock, Plus, Printer, Search,
   Sparkles, Trash2, Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,8 +22,8 @@ import { useReferencement } from '@/hooks/useReferencement';
 import { taxesOrdonnees } from '@/lib/declaration';
 import { TEC_TABLE, supabase, type PositionTec } from '@/lib/supabase';
 import {
-  CASES_ENTETE, CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, MENTION_CODAGE,
-  TYPES_DOCUMENT, appelerCodage, codeCorrige, lireNombre, urgence,
+  CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, MENTION_CODAGE,
+  RUBRIQUES_FORMULAIRE, TYPES_DOCUMENT, appelerCodage, codeCorrige, lireNombre, urgence,
   type DocumentCodage, type DossierCodage, type LigneCodage, type TypeDocument,
 } from '@/lib/codage';
 
@@ -178,6 +178,8 @@ export default function DeclarantCodageDossier() {
   const [prioritaires, setPrioritaires] = useState(false);
   const [recherche, setRecherche] = useState<LigneCodage | null>(null);
   const fichiers = useRef<HTMLInputElement>(null);
+  const casesLues = useRef<Record<string, string>>({});
+  const fileCases = useRef<Promise<unknown>>(Promise.resolve());
   const moi = user?.id;
 
   const charger = useCallback(async () => {
@@ -198,6 +200,7 @@ export default function DeclarantCodageDossier() {
     }
     const lues = b.data as unknown as LigneCodage[];
     setD(a.data as DossierCodage);
+    casesLues.current = (a.data as DossierCodage).entete ?? {};
     setLignes(lues);
     setDocs(c.data as DocumentCodage[]);
     return { dossier: a.data as DossierCodage, lignes: lues };
@@ -225,6 +228,21 @@ export default function DeclarantCodageDossier() {
     }
     setD(data as DossierCodage);
     return true;
+  };
+
+  /**
+   * Toutes les cases du formulaire vivent dans une seule colonne : envoyées de
+   * front, deux saisies rapides s'effaceraient l'une l'autre. Elles se suivent.
+   */
+  const enregistrerCase = (cle: string, valeur: string) => {
+    const suite = fileCases.current.then(async () => {
+      const entete = { ...casesLues.current, [cle]: valeur };
+      const ok = await enregistrerDossier({ entete });
+      if (ok) casesLues.current = entete;
+      return ok;
+    });
+    fileCases.current = suite.catch(() => false);
+    return suite;
   };
 
   const enregistrerLigne = async (ligne: LigneCodage, champs: Partial<LigneCodage>) => {
@@ -363,11 +381,11 @@ export default function DeclarantCodageDossier() {
     return error ? null : apres;
   };
 
-  const construire = async (dossier: DossierCodage, articles: LigneCodage[]) => {
+  const construire = async (dossier: DossierCodage, articles: LigneCodage[], annexes = true) => {
     const { construireFicheCodage, nomFicheCodage } = await import('@/lib/codage-pdf');
     const regime = dossier.liquidation?.regime;
     return {
-      pdf: construireFicheCodage(dossier, articles, regime ? `${regime.code} — ${regime.libelle}` : dossier.regime),
+      pdf: construireFicheCodage(dossier, articles, regime ? `${regime.code} — ${regime.libelle}` : dossier.regime, annexes),
       nom: nomFicheCodage(dossier.reference),
     };
   };
@@ -378,6 +396,19 @@ export default function DeclarantCodageDossier() {
       const { pdf, nom } = await construire(d, lignes);
       pdf.save(nom);
     } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  const imprimer = async () => {
+    if (!d) return;
+    const onglet = window.open('', '_blank');
+    try {
+      const { envoyerImpression } = await import('@/lib/codage-pdf');
+      const { pdf, nom } = await construire(d, lignes, false);
+      envoyerImpression(onglet, pdf, nom);
+    } catch (e) {
+      onglet?.close();
       toast.error((e as Error).message);
     }
   };
@@ -579,19 +610,24 @@ export default function DeclarantCodageDossier() {
           </Etiquette>
         </div>
         <details className="mt-4 rounded-lg border p-3">
-          <summary className="cursor-pointer text-sm font-medium">Autres mentions de la fiche</summary>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {CASES_ENTETE.map((c) => (
-              <Etiquette key={c.cle} titre={c.libelle}>
-                <Champ
-                  valeur={d.entete?.[c.cle] ?? null}
-                  etiquette={c.libelle}
-                  lecture={fige}
-                  onValider={(v) => enregistrerDossier({ entete: { ...d.entete, [c.cle]: String(v ?? '') } })}
-                />
-              </Etiquette>
-            ))}
-          </div>
+          <summary className="cursor-pointer text-sm font-medium">Autres cases du formulaire SYDAM</summary>
+          {RUBRIQUES_FORMULAIRE.map((r) => (
+            <fieldset key={r.titre} className="mt-4">
+              <legend className="text-sm font-semibold">{r.titre}</legend>
+              <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {r.cases.map((c) => (
+                  <Etiquette key={c.cle} titre={c.libelle}>
+                    <Champ
+                      valeur={d.entete?.[c.cle] ?? null}
+                      etiquette={`${r.titre} — ${c.libelle}`}
+                      lecture={fige}
+                      onValider={(v) => enregistrerCase(c.cle, String(v ?? ''))}
+                    />
+                  </Etiquette>
+                ))}
+              </div>
+            </fieldset>
+          ))}
         </details>
       </section>
 
@@ -818,8 +854,11 @@ export default function DeclarantCodageDossier() {
                 </dl>
               </div>
               <div className="mt-5 flex flex-wrap items-center gap-3">
+                <Button variant="outline" onClick={imprimer} disabled={!!occupe}>
+                  <Printer className="mr-1.5 h-4 w-4" /> Imprimer l’état de codage
+                </Button>
                 <Button variant="outline" onClick={telecharger} disabled={!!occupe}>
-                  <Download className="mr-1.5 h-4 w-4" /> Fiche « État de codage » (PDF)
+                  <Download className="mr-1.5 h-4 w-4" /> PDF complet avec annexes
                 </Button>
                 {!lecture && (
                   <Button onClick={valider} disabled={!!occupe || aConfirmer > 0}>
