@@ -49,6 +49,15 @@ update app_e08c374bc4_codage_lignes set poids_brut = null where numero_ligne = 3
 select pg_temp.refuse('select app_e08c374bc4_codage_liquider(id) from d', 'liquider sans poids brut');
 update app_e08c374bc4_codage_lignes set poids_brut = 170 where numero_ligne = 3;
 
+-- Régime que l'outil ne sait pas liquider
+reset role;
+insert into app_e08c374bc4_regimes_douaniers select (jsonb_populate_record(r, '{"code":"T999","liquidation_supportee":false,"droits_exigibles":false}')).*
+  from app_e08c374bc4_regimes_douaniers r where code = '4000';
+set local role authenticated;
+update app_e08c374bc4_codage_dossiers set regime = 'T999';
+select pg_temp.refuse('select app_e08c374bc4_codage_liquider(id) from d', 'liquider un régime non liquidable');
+update app_e08c374bc4_codage_dossiers set regime = '4000';
+
 -- La liquidation
 create temp table r as select app_e08c374bc4_codage_liquider(id) j from d;
 select pg_temp.verifie((select (j#>>'{globaux,fob_total_fcfa}')::numeric = 13831504 from r), 'FOB 13 831 504');

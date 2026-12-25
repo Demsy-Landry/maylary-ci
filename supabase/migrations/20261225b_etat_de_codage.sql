@@ -302,6 +302,12 @@ begin
   if v_d.id is null then raise exception 'Dossier introuvable.' using errcode = '42501'; end if;
   if v_d.statut = 'valide' then return v_d.liquidation; end if;
 
+  -- Le noyau appelé plus bas ne fait pas ce contrôle : sans lui, un régime que
+  -- l'outil ne sait pas liquider rendrait un total de zéro, qui a l'air juste.
+  if not coalesce((select liquidation_supportee from app_e08c374bc4_regimes_douaniers where code = v_d.regime), false) then
+    raise exception 'Le régime % ne se liquide pas avec cet outil.', v_d.regime using errcode = '22023';
+  end if;
+
   -- Une donnée absente se demande. La remplacer par zéro donnerait un total
   -- faux qui a l'air juste.
   if v_d.taux_change is null then
