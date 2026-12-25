@@ -232,7 +232,8 @@ export function manquesAuCalcul(d: DossierCodage, lignes: LigneCodage[]) {
   return {
     champs: (['taux_change', 'fret_total', 'assurance_total'] as const).filter((c) => d[c] === null),
     codes: numeros((l) => !l.code_en_base),
-    valeurs: numeros((l) => l.valeur_fob === null || !l.poids_brut),
+    valeurs: numeros((l) => l.valeur_fob === null),
+    poids: numeros((l) => !l.poids_brut),
   };
 }
 
@@ -258,13 +259,60 @@ export function urgence(l: LigneCodage): number {
  * Le délai par défaut du client est d'une minute, trop court pour la lecture
  * d'un dossier : la plateforme, elle, coupe à 150 secondes.
  */
-export async function appelerCodage(corps: { action: 'extraire'; dossier_id: string } | { action: 'classer'; ligne_id: string }) {
-  const { error } = await supabase.functions.invoke('app_e08c374bc4_etat_codage', {
+export async function appelerCodage<T = unknown>(
+  corps:
+    | { action: 'extraire'; dossier_id: string }
+    | { action: 'reperer'; dossier_id: string; lignes: string[] }
+    | { action: 'classer_lot'; dossier_id: string; lignes: Repere[] }
+    | { action: 'classer'; ligne_id: string },
+): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('app_e08c374bc4_etat_codage', {
     body: corps,
     signal: AbortSignal.timeout(155_000),
   });
-  if (!error) return;
+  if (!error) return data as T;
   const reponse = (error as { context?: unknown }).context;
   const detail = reponse instanceof Response ? await reponse.json().catch(() => null) : null;
-  throw new Error(detail?.erreur ?? 'Le service n’a pas répondu. Vérifiez votre connexion et réessayez.');
+  throw new PanneCodage(detail?.erreur ?? 'Le service n’a pas répondu. Vérifiez votre connexion et réessayez.', !!detail?.arret, !!detail?.attendre);
+}
+
+/**
+ * `arret` : inutile d'insister, tous les articles suivants échoueraient aussi.
+ * `attendre` : saturation passagère, la même demande passera plus tard.
+ */
+export class PanneCodage extends Error {
+  arret: boolean;
+  attendre: boolean;
+  constructor(message: string, arret: boolean, attendre: boolean) {
+    super(message);
+    this.arret = arret;
+    this.attendre = attendre;
+  }
+}
+
+export interface Repere {
+  id: string;
+  positions: string[];
+}
+
+export const REPERAGE_MAX = 100;
+const LOT_MAX = 15;
+const POSITIONS_PAR_LOT = 6;
+
+/**
+ * Réunit les articles qui se jouent entre les mêmes positions du tarif : les
+ * textes ne se lisent alors qu'une fois pour tout le lot.
+ */
+export function formerLots(reperes: Repere[]): Repere[][] {
+  const lots: { articles: Repere[]; positions: Set<string> }[] = [];
+  for (const r of [...reperes].sort((a, b) => a.positions.join().localeCompare(b.positions.join()))) {
+    const lot = lots.find(
+      (l) => l.articles.length < LOT_MAX && new Set([...l.positions, ...r.positions]).size <= POSITIONS_PAR_LOT,
+    );
+    if (lot) {
+      lot.articles.push(r);
+      r.positions.forEach((p) => lot.positions.add(p));
+    } else lots.push({ articles: [r], positions: new Set(r.positions) });
+  }
+  return lots.map((l) => l.articles);
 }

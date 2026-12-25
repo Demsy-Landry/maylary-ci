@@ -24,16 +24,18 @@ import { taxesOrdonnees } from '@/lib/declaration';
 import { TEC_TABLE, supabase, type PositionTec } from '@/lib/supabase';
 import {
   CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, DOCUMENTS_IMPRIMABLES, MENTION_CODAGE,
-  RUBRIQUES_FORMULAIRE, appelerCodage, codeCorrige, lireNombre, manquesAuCalcul, urgence,
-  type DocumentCodage, type DocumentImprimable, type DossierCodage, type LigneCodage,
+  PanneCodage, REPERAGE_MAX, RUBRIQUES_FORMULAIRE, appelerCodage, codeCorrige, formerLots, lireNombre, manquesAuCalcul, urgence,
+  type DocumentCodage, type DocumentImprimable, type DossierCodage, type LigneCodage, type Repere,
 } from '@/lib/codage';
 
 const fcfa = (n: number) => Math.round(n).toLocaleString('fr-FR');
 const nombre = (n: number | null) => (n === null ? '' : String(n).replace('.', ','));
 const TAILLE_MAX = 20 * 1024 * 1024;
 const TYPES_ACCEPTES = ['application/pdf', 'image/jpeg', 'image/png'];
-/** Trois articles à la fois : au-delà, le service de classement refuse. */
+/** Trois lots à la fois : au-delà, le service de classement refuse. */
 const EN_PARALLELE = 3;
+const PAUSE_SATURATION = 20_000;
+const ESSAIS_SATURATION = 6;
 const LIMITE_TEC = 40;
 
 /**
@@ -91,8 +93,11 @@ function Etiquette({ titre, children, className }: { titre: string; children: Re
   );
 }
 
+const enumerer = (numeros: number[], total: number) =>
+  numeros.length === total ? 'tous les articles' : numeros.length > 12 ? `${numeros.length} articles` : `article(s) ${numeros.join(', ')}`;
+
 function BadgeConfiance({ ligne }: { ligne: LigneCodage }) {
-  if (!ligne.proposition_ia) return <Badge variant="outline">Saisie manuelle</Badge>;
+  if (!ligne.proposition_ia) return <Badge variant="outline">{ligne.hs_code ? 'Saisie manuelle' : 'Pas encore classé'}</Badge>;
   if (codeCorrige(ligne)) return <Badge variant="outline">Code modifié</Badge>;
   const c = ligne.confiance;
   return (
@@ -179,6 +184,7 @@ export default function DeclarantCodageDossier() {
   const [docs, setDocs] = useState<DocumentCodage[]>([]);
   const [choix, setChoix] = useState<Set<DocumentImprimable>>(new Set(['etat']));
   const [refus, setRefus] = useState<{ pour: string; message: string } | null>(null);
+  const [arret, setArret] = useState<string | null>(null);
   const [survol, setSurvol] = useState(false);
   const [occupe, setOccupe] = useState<string | null>(null);
   const [enClassement, setEnClassement] = useState<Set<string>>(new Set());
@@ -235,7 +241,7 @@ export default function DeclarantCodageDossier() {
    * une donnée change ou si on le demande.
    */
   const manques = useMemo(() => (d ? manquesAuCalcul(d, lignes) : null), [d, lignes]);
-  const complet = !!manques && lignes.length > 0 && !manques.champs.length && !manques.codes.length && !manques.valeurs.length;
+  const complet = !!manques && lignes.length > 0 && !manques.champs.length && !manques.codes.length && !manques.valeurs.length && !manques.poids.length;
   const donnees = useMemo(
     () => JSON.stringify([
       d?.devise, d?.taux_change, d?.fret_total, d?.assurance_total, d?.regime, d?.poids_brut_total,
@@ -355,38 +361,93 @@ export default function DeclarantCodageDossier() {
 
   // ---------- Lecture et classement ----------
   const classer = async (aClasser: LigneCodage[], tout = false) => {
-    const file = [...aClasser];
+    const etape = tout ? 'Étape 2 sur 2. ' : '';
+    const ids = aClasser.map((l) => l.id);
     let faits = 0;
-    setEchecs((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !file.some((l) => l.id === k))));
-    const suivre = () => setOccupe(`${tout ? 'Étape 2 sur 2. ' : ''}Classement : ${faits} article(s) sur ${aClasser.length}…`);
-    suivre();
-    const ouvrier = async () => {
-      for (let l = file.shift(); l; l = file.shift()) {
-        const { id: cible } = l;
-        setEnClassement((s) => new Set(s).add(cible));
+    let stop = false;
+    setArret(null);
+    setEchecs((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !ids.includes(k))));
+
+    const echouer = (cibles: string[], e: unknown) => {
+      if (e instanceof PanneCodage && e.arret) {
+        stop = true;
+        setArret(e.message);
+      } else setEchecs((x) => ({ ...x, ...Object.fromEntries(cibles.map((c) => [c, (e as Error).message])) }));
+    };
+    const enCours = (cibles: string[], oui: boolean) =>
+      setEnClassement((s) => new Set(oui ? [...s, ...cibles] : [...s].filter((x) => !cibles.includes(x))));
+    const relire = async (cibles: string[]) => {
+      const { data } = await supabase.from(CODAGE_LIGNES).select(COLONNES_LIGNES).in('id', cibles);
+      const lues = new Map(((data ?? []) as unknown as LigneCodage[]).map((l) => [l.id, l]));
+      setLignes((x) => x.map((y) => lues.get(y.id) ?? y));
+    };
+
+    // Service saturé : on patiente et on reprend, au lieu de perdre le lot.
+    const patiemment = async <T,>(corps: Parameters<typeof appelerCodage>[0]): Promise<T> => {
+      for (let essai = 1; ; essai += 1) {
         try {
-          await appelerCodage({ action: 'classer', ligne_id: cible });
-          const { data } = await supabase.from(CODAGE_LIGNES).select(COLONNES_LIGNES).eq('id', cible).single();
-          if (data) setLignes((x) => x.map((y) => (y.id === cible ? (data as unknown as LigneCodage) : y)));
+          return await appelerCodage<T>(corps);
         } catch (e) {
-          setEchecs((x) => ({ ...x, [cible]: (e as Error).message }));
+          if (!(e instanceof PanneCodage && e.attendre) || stop) throw e;
+          if (essai === ESSAIS_SATURATION) throw new PanneCodage(e.message, true, false);
+          setOccupe(`${etape}Service saturé, reprise automatique dans quelques secondes…`);
+          await new Promise((r) => setTimeout(r, PAUSE_SATURATION));
         }
-        setEnClassement((s) => {
-          const suite = new Set(s);
-          suite.delete(cible);
-          return suite;
-        });
-        faits += 1;
-        suivre();
       }
     };
-    await Promise.all(Array.from({ length: EN_PARALLELE }, ouvrier));
+
+    if (ids.length === 1) {
+      setOccupe('Classement de l’article…');
+      enCours(ids, true);
+      await appelerCodage({ action: 'classer', ligne_id: ids[0] }).catch((e) => echouer(ids, e));
+      enCours(ids, false);
+    } else {
+      // D'abord où chercher dans le tarif, puis les articles voisins ensemble.
+      const reperes: Repere[] = [];
+      for (let i = 0; i < ids.length && !stop; i += REPERAGE_MAX) {
+        const tranche = ids.slice(i, i + REPERAGE_MAX);
+        setOccupe(`${etape}Repérage au tarif : ${i} article(s) sur ${ids.length}…`);
+        try {
+          const rendu = await patiemment<{ reperes: Repere[] }>({ action: 'reperer', dossier_id: id, lignes: tranche });
+          reperes.push(...rendu.reperes);
+          const oublies = tranche.filter((x) => !rendu.reperes.some((y) => y.id === x));
+          if (oublies.length) echouer(oublies, new Error('Aucune position repérée. Précisez la désignation, puis relancez.'));
+        } catch (e) {
+          echouer(tranche, e);
+        }
+      }
+      const file = formerLots(reperes);
+      const suivre = () => setOccupe(`${etape}Classement : ${faits} article(s) sur ${reperes.length}…`);
+      if (file.length && !stop) suivre();
+      const ouvrier = async () => {
+        for (let lot = file.shift(); lot && !stop; lot = file.shift()) {
+          const cibles = lot.map((l) => l.id);
+          enCours(cibles, true);
+          try {
+            const { classees } = await patiemment<{ classees: string[] }>({ action: 'classer_lot', dossier_id: id, lignes: lot });
+            const oublies = cibles.filter((x) => !classees.includes(x));
+            if (oublies.length) echouer(oublies, new Error('Cet article n’a pas été classé. Relancez-le.'));
+            await relire(cibles);
+            faits += lot.length;
+          } catch (e) {
+            // Trop long pour une réponse : le même lot en deux moitiés passe.
+            if (lot.length > 4 && !(e instanceof PanneCodage && e.arret)) {
+              const milieu = Math.ceil(lot.length / 2);
+              file.push(lot.slice(0, milieu), lot.slice(milieu));
+            } else echouer(cibles, e);
+          }
+          enCours(cibles, false);
+          if (!stop) suivre();
+        }
+      };
+      await Promise.all(Array.from({ length: EN_PARALLELE }, ouvrier));
+    }
     await charger();
     setOccupe(null);
   };
 
   const traiter = async () => {
-    if (lignes.length && !window.confirm('Relire tous les documents ? Les articles actuels seront remplacés, y compris vos corrections.')) return;
+    if (lignes.length && !window.confirm('Relire tous les documents ? Les codes déjà trouvés sont gardés pour les mêmes articles ; vos autres corrections seront remplacées.')) return;
     setOccupe('Étape 1 sur 2. Lecture des documents… une à deux minutes.');
     try {
       await appelerCodage({ action: 'extraire', dossier_id: id });
@@ -398,7 +459,9 @@ export default function DeclarantCodageDossier() {
     }
     const apres = await charger();
     if (!apres?.lignes.length) return setOccupe(null);
-    await classer(apres.lignes, true);
+    const restants = apres.lignes.filter((l) => !l.code_en_base);
+    if (restants.length) await classer(restants, true);
+    else setOccupe(null);
   };
 
   const ajouter = async () => {
@@ -643,8 +706,9 @@ export default function DeclarantCodageDossier() {
                 <>
                   <p className="font-semibold">Pour calculer les droits, il manque :</p>
                   <ul className="mt-1 list-disc space-y-1 pl-5">
-                    {manques!.codes.length > 0 && <li>un code SH du tarif : article(s) {manques!.codes.join(', ')}</li>}
-                    {manques!.valeurs.length > 0 && <li>la valeur FOB ou le poids brut : article(s) {manques!.valeurs.join(', ')}</li>}
+                    {manques!.codes.length > 0 && <li>un code SH du tarif : {enumerer(manques!.codes, lignes.length)}</li>}
+                    {manques!.valeurs.length > 0 && <li>la valeur FOB : {enumerer(manques!.valeurs, lignes.length)}</li>}
+                    {manques!.poids.length > 0 && <li>le poids brut : {enumerer(manques!.poids, lignes.length)}. Il se lit sur la packing list ; déposez-la si elle manque.</li>}
                     {manques!.champs.length > 0 && <li>ce que les documents n’indiquent pas (mettez 0 si c’est nul) :</li>}
                   </ul>
                   {manques!.champs.length > 0 && (
@@ -653,6 +717,16 @@ export default function DeclarantCodageDossier() {
                     </div>
                   )}
                 </>
+              )}
+            </div>
+          )}
+          {!lecture && (arret || sansCode.length > 0) && (
+            <div role={arret ? 'alert' : undefined} className={`mt-3 rounded-lg border p-3 text-sm ${arret ? 'border-destructive bg-destructive/10' : ''}`}>
+              {arret && <p className="font-semibold">{arret}</p>}
+              {sansCode.length > 0 && (
+                <Button size="sm" className={arret ? 'mt-2' : ''} onClick={() => classer(sansCode)}>
+                  <Sparkles className="mr-1.5 h-4 w-4" /> Classer les {sansCode.length} article(s) restant(s)
+                </Button>
               )}
             </div>
           )}
