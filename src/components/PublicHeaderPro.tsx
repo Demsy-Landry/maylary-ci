@@ -25,9 +25,10 @@ export default function PublicHeaderPro() {
       <div className="mx-auto flex max-w-screen-xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:gap-3 sm:px-6">
         <Link to="/" className="flex min-w-0 shrink items-center gap-2">
           <MarqueMaylary className="h-9 w-9" />
-          <span className="truncate text-lg font-semibold tracking-tight">MayLary Group</span>
-          <span className="hidden rounded-full bg-background/10 px-2 py-0.5 text-xs font-medium sm:inline">
-            Espace Pro
+          <span className="hidden truncate text-lg font-semibold tracking-tight sm:inline">MayLary Group</span>
+          <span className="rounded-full bg-background/10 px-2 py-0.5 text-[11px] font-semibold sm:text-xs">
+            <span className="sm:hidden">Pro</span>
+            <span className="hidden sm:inline">Espace Pro</span>
           </span>
         </Link>
         {/* Pas de `shrink-0` ici : un conteneur qui ne rétrécit pas garde sa
@@ -36,28 +37,28 @@ export default function PublicHeaderPro() {
           {/* Tous les métiers, y compris ceux que l'en-tête n'a pas la place
               d'afficher en toutes lettres sur un téléphone. */}
           <MenuServices />
-          <Button asChild variant="outline" size="sm" className="text-foreground">
+          <Button asChild variant="outline" size="sm" className="hidden text-foreground md:inline-flex">
             <Link to="/import/nouvelle-demande">
               <PackageSearch className="mr-1.5 h-4 w-4" />
               Import
             </Link>
           </Button>
-          <Button asChild variant="outline" size="sm" className="hidden text-foreground sm:inline-flex">
+          <Button asChild variant="outline" size="sm" className="hidden text-foreground md:inline-flex">
             <Link to="/export/nouvelle-demande">
               <Ship className="mr-1.5 h-4 w-4" />
               Export
             </Link>
           </Button>
-          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+          <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex">
             <Link to="/boutique">
               <ShoppingBag className="mr-1.5 h-4 w-4" />
               Boutique
             </Link>
           </Button>
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex">
             <Link to="/catalogue">Catalogue</Link>
           </Button>
-          <Button asChild variant="ghost" size="sm" className="relative">
+          <Button asChild variant="ghost" size="sm" className="relative max-sm:h-11 max-sm:px-3">
             <Link to="/catalogue/devis">
               <ClipboardList className="mr-1.5 h-4 w-4" />
               <span className="hidden sm:inline">Devis</span>
@@ -80,7 +81,7 @@ export default function PublicHeaderPro() {
             <Button
               variant="outline"
               size="sm"
-              className="text-foreground"
+              className="text-foreground max-sm:h-11 max-sm:px-3"
               onClick={() => navigate('/mon-compte')}
             >
               <User className="mr-1.5 h-4 w-4" />
@@ -88,7 +89,7 @@ export default function PublicHeaderPro() {
             </Button>
           )}
           {user ? (
-            <Button variant="outline" size="sm" className="text-foreground" onClick={handleSignOut}>
+            <Button variant="outline" size="sm" className="text-foreground max-sm:h-11 max-sm:px-3" onClick={handleSignOut}>
               <LogOut className="mr-1.5 h-4 w-4" />
               <span className="hidden sm:inline">Déconnexion</span>
             </Button>
@@ -96,7 +97,7 @@ export default function PublicHeaderPro() {
             <Button
               variant="outline"
               size="sm"
-              className="text-foreground"
+              className="text-foreground max-sm:h-11 max-sm:px-3"
               onClick={() => navigate('/boutique/compte')}
             >
               <User className="mr-1.5 h-4 w-4" />
