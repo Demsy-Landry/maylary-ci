@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import { ENCRE, GRIS, GRIS_CLAIR, chiffre } from '@/lib/facture-pdf';
 import { taxesOrdonnees, type LigneDeclaration, type ValeursDeclaration } from '@/lib/declaration';
 import { construireDeclarationPdf } from '@/lib/declaration-pdf';
-import { MENTION_CODAGE, codeCorrige, designationGroupe, grouper, type DocumentImprimable, type DossierCodage, type GroupeCodage, type LigneCodage, type LiquidationCodage } from '@/lib/codage';
+import { MENTION_CODAGE, codeCorrige, designationGroupe, estProvisoire, grouper, type DocumentImprimable, type DossierCodage, type GroupeCodage, type LigneCodage, type LiquidationCodage } from '@/lib/codage';
 import { decimal, dessinerArticles, dessinerDeclaration, net } from '@/lib/codage-formulaire';
 
 /**
@@ -21,17 +21,19 @@ interface Colonne {
   droite?: boolean;
 }
 
-const mention = (brouillon: boolean) => `${brouillon ? 'BROUILLON — codes non confirmés. ' : ''}${MENTION_CODAGE}`;
+type Etat = 'valide' | 'brouillon' | 'provisoire';
+const mention = (etat: Etat) =>
+  `${etat === 'valide' ? '' : `BROUILLON — codes non confirmés${etat === 'provisoire' ? ', valeurs provisoires sans RFCV' : ''}. `}${MENTION_CODAGE}`;
 
 /** La mention obligatoire et la pagination, de la page `debut` à la dernière. */
-function piedDePage(doc: jsPDF, brouillon = false, debut = 1) {
+function piedDePage(doc: jsPDF, etat: Etat, debut = 1) {
   const pages = doc.getNumberOfPages() - debut + 1;
   for (let p = 1; p <= pages; p += 1) {
     doc.setPage(debut + p - 1);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6.8);
     doc.setTextColor(...ENCRE);
-    doc.text(net(mention(brouillon)), LARGEUR / 2, HAUTEUR - 11, { align: 'center' });
+    doc.text(net(mention(etat)), LARGEUR / 2, HAUTEUR - 11, { align: 'center' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6);
     doc.setTextColor(...GRIS);
@@ -45,7 +47,7 @@ export function construireModeleVierge(): jsPDF {
   dessinerDeclaration(doc, null);
   doc.addPage();
   dessinerArticles(doc, null, []);
-  piedDePage(doc);
+  piedDePage(doc, 'valide');
   return doc;
 }
 
@@ -97,7 +99,7 @@ function donneesDeclaration(d: DossierCodage, lignes: GroupeCodage[], liq: Liqui
     valeurs,
     lignes: articles,
     liquidation: liq,
-    mention: net(mention(d.statut !== 'valide')),
+    mention: net(mention(d.statut === 'valide' ? 'valide' : estProvisoire(lignes) ? 'provisoire' : 'brouillon')),
   };
 }
 
@@ -112,7 +114,7 @@ export function construireImpression(
   if (!liq && [...choix].some((c) => c !== 'etat')) throw new Error('Les droits ne sont pas encore calculés.');
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const groupes = grouper(d, lignes);
-  const brouillon = d.statut !== 'valide';
+  const etat: Etat = d.statut === 'valide' ? 'valide' : estProvisoire(groupes) ? 'provisoire' : 'brouillon';
   let commence = false;
   const ouvrir = () => {
     if (commence) doc.addPage();
@@ -125,7 +127,7 @@ export function construireImpression(
     dessinerDeclaration(doc, d);
     doc.addPage();
     dessinerArticles(doc, d, groupes);
-    piedDePage(doc, brouillon, debut);
+    piedDePage(doc, etat, debut);
   }
   if (choix.has('declaration') && liq) {
     ouvrir();
@@ -134,12 +136,12 @@ export function construireImpression(
   if (choix.has('droits') && liq) {
     const debut = ouvrir();
     dessinerAnnexe(doc, d, lignes, groupes, liq, 'droits');
-    piedDePage(doc, brouillon, debut);
+    piedDePage(doc, etat, debut);
   }
   if (choix.has('justifications') && liq) {
     const debut = ouvrir();
     dessinerAnnexe(doc, d, lignes, groupes, liq, 'justifications');
-    piedDePage(doc, brouillon, debut);
+    piedDePage(doc, etat, debut);
   }
   return doc;
 }

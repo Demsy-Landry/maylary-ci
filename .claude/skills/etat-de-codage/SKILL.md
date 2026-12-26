@@ -26,6 +26,9 @@ Les consignes de lecture (`CONSIGNE_EXTRACTION`) et de classement (`CONSIGNE_CLA
 
 - Un poids, un fret ou une assurance absents des pièces restent vides. Ne jamais les répartir ni les estimer.
 - **La ligne du RFCV commande.** Deux lignes du RFCV ne se réunissent jamais, même sous un seul code. Dans une ligne, même code et même origine se regroupent ; sinon la ligne s'éclate (1.1, 1.2…) et chaque sous-ligne se calcule avec ses propres valeurs. La base le fait seule (`codage_grouper`) : ne rien regrouper à la main dans les articles.
+- **La valeur du RFCV est définitive** (la DARRV peut redresser la facture). Sans RFCV, la valeur de la facture n'est que provisoire.
+- Mise à FOB seulement si la facture est en EXW et qu'il n'y a pas de RFCV : inscrire les frais de départ dans `frais_fob`, ne jamais les inventer.
+- Fret et assurance : inscrire ce que chaque pièce écrit (`fret_facture`, `fret_transport`, `assurance_facture`, `assurance_locale`…). La base retient le plus élevé ; ne pas écrire `fret_total` ni `assurance_total`.
 - Le code écrit au RFCV est un indice, pas une preuve.
 - Un code absent de la base ne s'écrit pas : laisser vide et nommer la position à consulter.
 - Le taux vient de la base, jamais de Claude.

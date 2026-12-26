@@ -173,7 +173,8 @@ update app_e08c374bc4_codage_lignes set origine = 'CN' where dossier_id = (selec
 select pg_temp.verifie((select liquidation is null from app_e08c374bc4_codage_dossiers where id = (select id from g)), 'changer une origine efface la liquidation');
 
 -- Les poids : lus, saisis, jamais répartis.
-select pg_temp.refuse('update app_e08c374bc4_codage_dossiers set rfcv_lignes = ''[]'' where id = (select id from g)', 'écrire les lignes du RFCV depuis le navigateur');
+select pg_temp.refuse('update app_e08c374bc4_codage_dossiers set rfcv_lignes = ''[{"numero":1},{"numero":1}]'' where id = (select id from g)', 'deux lignes du RFCV sous un même numéro');
+select pg_temp.refuse('update app_e08c374bc4_codage_dossiers set rfcv_lignes = ''[{"numero":1,"valeur_fob":-3}]'' where id = (select id from g)', 'une valeur négative au RFCV');
 update app_e08c374bc4_codage_lignes set poids_brut = null where dossier_id = (select id from g);
 reset role;
 update app_e08c374bc4_codage_dossiers set rfcv_lignes = '[{"numero":1,"poids_brut":12.5}]' where id = (select id from g);
@@ -190,6 +191,59 @@ set local role authenticated;
 select app_e08c374bc4_codage_liquider(id) is not null from g;
 update app_e08c374bc4_codage_lignes set ligne_rfcv = null where dossier_id = (select id from g) and numero_ligne = 2;
 select pg_temp.refuse('select app_e08c374bc4_codage_liquider(id) from g', 'liquider un article sans ligne du RFCV');
+
+-- ---------------------------------------------------------------------------
+-- La valeur définitive, la mise à FOB, le plus élevé
+-- ---------------------------------------------------------------------------
+delete from app_e08c374bc4_codage_lignes where dossier_id = (select id from g);
+update app_e08c374bc4_codage_dossiers set poids_lignes = '{}', rfcv_lignes = '[{"numero":1,"valeur_fob":12000,"devise":"EUR"},{"numero":2,"valeur_fob":500,"devise":"EUR"}]' where id = (select id from g);
+insert into app_e08c374bc4_codage_lignes (dossier_id, numero_ligne, designation, valeur_fob, poids_brut, hs_code, ligne_rfcv)
+select g.id, n, 'V' || n, f, 1, c, r from g, (values (1, 6000, '3822.19.00.00', 1), (2, 4000, '8421.19.00.00', 1), (3, null, '3822.19.00.00', 2)) v(n, f, c, r);
+reset role;
+create function pg_temp.fobs() returns text language sql as $$
+  select string_agg(numero || '=' || coalesce(trim_scale(valeur_fob)::text, '?') || '/' || source_fob, ' ' order by rang)
+  from public.app_e08c374bc4_codage_grouper((select id from pg_temp.g)) $$;
+select pg_temp.verifie(pg_temp.fobs() = '1.1=7200/rfcv 1.2=4800/rfcv 2=500/rfcv', 'le RFCV redresse 10 000 en 12 000 : 7 200 et 4 800 ; sans valeur de facture, la sienne suffit');
+update app_e08c374bc4_codage_dossiers set entete = '{"nature_contrat":"EXW"}', frais_fob = 500 where id = (select id from g);
+select pg_temp.verifie(pg_temp.fobs() = '1.1=7200/rfcv 1.2=4800/rfcv 2=500/rfcv', 'EXW avec RFCV : la DARRV a fait la mise à FOB, rien ne s''ajoute');
+set local role authenticated;
+create temp table r3 as select app_e08c374bc4_codage_liquider(id) j from g;
+select pg_temp.verifie((select (j#>>'{globaux,fob_total_fcfa}')::numeric = trunc(7200 * 655.957) + trunc(4800 * 655.957) + trunc(500 * 655.957) and (j#>>'{conversion,fob_devise}')::numeric = 12500 from r3), 'les droits se calculent sur la valeur du RFCV');
+update app_e08c374bc4_codage_dossiers set rfcv_lignes = '[{"numero":1,"valeur_fob":100,"devise":"EUR"},{"numero":2,"valeur_fob":500,"devise":"USD"}]' where id = (select id from g);
+select pg_temp.verifie((select liquidation is null from app_e08c374bc4_codage_dossiers where id = (select id from g)), 'changer une valeur du RFCV efface la liquidation');
+select pg_temp.refuse('select app_e08c374bc4_codage_liquider(id) from g', 'une valeur du RFCV dans une autre devise');
+update app_e08c374bc4_codage_lignes set valeur_fob = (array[1, 1, 1])[numero_ligne], ligne_rfcv = 1, origine = numero_ligne::text where dossier_id = (select id from g);
+reset role;
+select pg_temp.verifie(pg_temp.fobs() = '1.1=33.33/rfcv 1.2=33.34/rfcv 1.3=33.33/rfcv', 'les sous-lignes retombent au centime sur le RFCV');
+
+-- Faisabilité : facture en EXW, sans RFCV.
+update app_e08c374bc4_codage_dossiers set rfcv_lignes = '[]' where id = (select id from g);
+update app_e08c374bc4_codage_lignes set valeur_fob = (array[2000, 3000, 5000])[numero_ligne], ligne_rfcv = null where dossier_id = (select id from g);
+select pg_temp.verifie(pg_temp.fobs() = '1=2100/mise_a_fob 2=3150/mise_a_fob 3=5250/mise_a_fob', 'EXW 10 000 + 500 de frais = FOB 10 500');
+update app_e08c374bc4_codage_dossiers set entete = '{"nature_contrat":"CIF"}' where id = (select id from g);
+select pg_temp.verifie(pg_temp.fobs() = '1=2000/facture 2=3000/facture 3=5000/facture', 'hors EXW, aucune mise à FOB');
+set local role authenticated;
+update app_e08c374bc4_codage_dossiers set entete = '{"nature_contrat":"EXW"}', frais_fob = null where id = (select id from g);
+select pg_temp.refuse('select app_e08c374bc4_codage_liquider(id) from g', 'liquider un EXW sans ses frais de mise à FOB');
+
+create function pg_temp.retenus() returns text language sql as $$
+  select coalesce(trim_scale(fret_total)::text, '?') || '/' || coalesce(assurance_total::text, '?') from public.app_e08c374bc4_codage_dossiers where id = (select id from pg_temp.g) $$;
+update app_e08c374bc4_codage_dossiers set entete = '{"transport_mode":"4"}', fret_facture = 1500, fret_transport = 1800, assurance_facture = 100, assurance_locale = 50000 where id = (select id from g);
+select pg_temp.verifie(pg_temp.retenus() = '1800/65595', 'avion : LTA 1 800 contre facture 1 500 ; assurance de 100 EUR contre 50 000 XOF');
+update app_e08c374bc4_codage_dossiers set fret_facture = 2000, assurance_locale = 70000 where id = (select id from g);
+select pg_temp.verifie(pg_temp.retenus() = '2000/70000', 'dans l''autre sens aussi');
+update app_e08c374bc4_codage_dossiers set fret_total = 1 where id = (select id from g);
+select pg_temp.verifie(pg_temp.retenus() = '2000/70000', 'le montant retenu ne se force pas');
+update app_e08c374bc4_codage_dossiers set entete = '{"transport_mode":"1"}', fret_facture = 1500 where id = (select id from g);
+select pg_temp.verifie(pg_temp.retenus() = '1500/70000', 'bateau : le fret payé au fournisseur, sans comparaison');
+update app_e08c374bc4_codage_dossiers set devise = 'USD' where id = (select id from g);
+select pg_temp.verifie(pg_temp.retenus() = '1500/?', 'sans taux de change, l''assurance de la facture ne se compare pas');
+update app_e08c374bc4_codage_dossiers set taux_change = 600 where id = (select id from g);
+select pg_temp.verifie(pg_temp.retenus() = '1500/70000', 'le taux connu, la comparaison se fait');
+update app_e08c374bc4_codage_dossiers set fret_facture = null, fret_transport = null, assurance_facture = null, assurance_locale = null where id = (select id from g);
+select pg_temp.verifie(pg_temp.retenus() = '?/?', 'sources effacées : le total se redemande');
+update app_e08c374bc4_codage_dossiers set fret_total = 12, assurance_total = 34 where id = (select id from g);
+select pg_temp.verifie(pg_temp.retenus() = '12/34', 'sans source, le total se saisit');
 
 -- ---------------------------------------------------------------------------
 -- La mémoire des articles

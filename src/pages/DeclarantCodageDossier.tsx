@@ -24,7 +24,7 @@ import { taxesOrdonnees } from '@/lib/declaration';
 import { TEC_TABLE, supabase, type PositionTec } from '@/lib/supabase';
 import {
   CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, DOCUMENTS_IMPRIMABLES, MENTION_CODAGE,
-  PanneCodage, REPERAGE_MAX, RUBRIQUES_FORMULAIRE, appelerCodage, codeCorrige, designationGroupe, ecartsRfcv, formerLots, grouper, lireNombre, manquesAuCalcul, urgence,
+  PanneCodage, REPERAGE_MAX, RUBRIQUES_FORMULAIRE, appelerCodage, codeCorrige, designationGroupe, ecartsRfcv, estExw, estProvisoire, formerLots, grouper, lireNombre, manquesAuCalcul, urgence, valeursRfcv,
   type DocumentCodage, type DocumentImprimable, type DossierCodage, type GroupeCodage, type LigneCodage, type Repere,
 } from '@/lib/codage';
 
@@ -169,6 +169,7 @@ function RechercheTec({ ligne, onChoisir, onFermer }: { ligne: LigneCodage; onCh
 
 const TITRES_MANQUES = {
   taux_change: (devise: string) => `Taux douanier : 1 ${devise} en XOF`,
+  frais_fob: (devise: string) => `Frais de mise à FOB (${devise})`,
   fret_total: (devise: string) => `Fret total (${devise})`,
   assurance_total: () => 'Assurance totale (XOF)',
 };
@@ -196,6 +197,7 @@ export default function DeclarantCodageDossier() {
   const [recherche, setRecherche] = useState<LigneCodage | null>(null);
   const fichiers = useRef<HTMLInputElement>(null);
   const casesLues = useRef<Record<string, string>>({});
+  const rfcvLu = useRef<DossierCodage['rfcv_lignes']>([]);
   const poidsLus = useRef<DossierCodage['poids_lignes']>({});
   const fileCases = useRef<Promise<unknown>>(Promise.resolve());
   const moi = user?.id;
@@ -220,6 +222,7 @@ export default function DeclarantCodageDossier() {
     setD(a.data as DossierCodage);
     casesLues.current = (a.data as DossierCodage).entete ?? {};
     poidsLus.current = (a.data as DossierCodage).poids_lignes ?? {};
+    rfcvLu.current = (a.data as DossierCodage).rfcv_lignes ?? [];
     setLignes(lues);
     setDocs(c.data as DocumentCodage[]);
     return { dossier: a.data as DossierCodage, lignes: lues };
@@ -246,10 +249,11 @@ export default function DeclarantCodageDossier() {
    */
   const groupes = useMemo(() => (d ? grouper(d, lignes) : []), [d, lignes]);
   const manques = useMemo(() => (d ? manquesAuCalcul(d, lignes) : null), [d, lignes]);
-  const complet = !!manques && lignes.length > 0 && !manques.champs.length && !manques.codes.length && !manques.valeurs.length && !manques.poids.length && !manques.rattachements.length;
+  const complet = !!manques && lignes.length > 0 && !manques.champs.length && !manques.codes.length && !manques.valeurs.length && !manques.rfcv.length && !manques.poids.length && !manques.rattachements.length;
   const donnees = useMemo(
     () => JSON.stringify([
       d?.devise, d?.taux_change, d?.fret_total, d?.assurance_total, d?.regime, d?.poids_brut_total, d?.poids_lignes, d?.rfcv_lignes,
+      d?.frais_fob, d?.entete?.nature_contrat,
       lignes.map((l) => [l.id, l.numero_ligne, l.hs_code, l.valeur_fob, l.poids_brut, l.origine, l.ligne_rfcv]),
     ]),
     [d, lignes],
@@ -282,6 +286,7 @@ export default function DeclarantCodageDossier() {
     }
     setD(data as DossierCodage);
     poidsLus.current = (data as DossierCodage).poids_lignes ?? {};
+    rfcvLu.current = (data as DossierCodage).rfcv_lignes ?? [];
     return true;
   };
 
@@ -320,6 +325,19 @@ export default function DeclarantCodageDossier() {
     const suite = fileCases.current.then(() => {
       const poids = { ...poidsLus.current, [g.cle]: { ...poidsLus.current[g.cle], [quoi]: v } };
       return enregistrerDossier({ poids_lignes: poids });
+    });
+    fileCases.current = suite.catch(() => false);
+    return suite;
+  };
+
+  /** La valeur du RFCV, saisie ou corrigée : elle est alors dans la devise du dossier. */
+  const enregistrerValeurRfcv = (numero: number, valeur_fob: number | null, devise: string) => {
+    const suite = fileCases.current.then(() => {
+      const vide = { numero, hs_code: null, origine: null, poids_brut: null, poids_net: null };
+      const ancienne = rfcvLu.current.find((r) => r.numero === numero);
+      return enregistrerDossier({
+        rfcv_lignes: [...rfcvLu.current.filter((r) => r.numero !== numero), { ...vide, ...ancienne, valeur_fob, devise }].sort((a, b) => a.numero - b.numero),
+      });
     });
     fileCases.current = suite.catch(() => false);
     return suite;
@@ -639,6 +657,18 @@ export default function DeclarantCodageDossier() {
   const poidsLignes = groupes.reduce((s, g) => s + (g.poids_brut ?? 0), 0);
   const numeroDe = new Map(groupes.flatMap((g) => g.articles.map((l) => [l.id, g.numero])));
   const ecarts = ecartsRfcv(d, groupes);
+  const valeurs = valeursRfcv(d, groupes);
+  const provisoire = estProvisoire(groupes);
+  const parAvion = !['1', '2', '3', '5'].includes(d.entete?.transport_mode ?? '');
+  const sourcesFret = [d.fret_facture, d.fret_transport, d.fret_rfcv].filter((v) => v !== null).length;
+  const sourcesAssurance = [d.assurance_facture, d.assurance_locale, d.assurance_rfcv].filter((v) => v !== null).length;
+  const incoterm = (d.entete?.nature_contrat ?? '').trim().toUpperCase();
+  const retenu = (cle: 'fret_total' | 'assurance_total', titre: string, calcule: boolean) =>
+    calcule ? (
+      <Etiquette titre={titre}>
+        <Input readOnly value={nombre(d[cle])} aria-label={titre} className="bg-muted font-semibold" />
+      </Etiquette>
+    ) : champDossier(cle, titre, true);
   const ecartPoids = d.poids_brut_total !== null && lignes.length > 0 ? d.poids_brut_total - poidsLignes : 0;
   const aConfirmer = lignes.filter((l) => !l.hs_code_valide_par_humain).length;
   const sansCode = lignes.filter((l) => !l.code_en_base);
@@ -763,6 +793,7 @@ export default function DeclarantCodageDossier() {
                   <ul className="mt-1 list-disc space-y-1 pl-5">
                     {manques!.codes.length > 0 && <li>un code SH du tarif : {enumerer(manques!.codes, lignes.length)}</li>}
                     {manques!.valeurs.length > 0 && <li>la valeur FOB : {enumerer(manques!.valeurs, lignes.length)}</li>}
+                    {manques!.rfcv.length > 0 && <li>la valeur du RFCV en {d.devise} : {enumerer(manques!.rfcv, groupes.length, 'ligne')}</li>}
                     {manques!.rattachements.length > 0 && <li>la ligne du RFCV : {enumerer(manques!.rattachements, lignes.length)}</li>}
                     {manques!.poids.length > 0 && <li>le poids brut : {enumerer(manques!.poids, groupes.length, 'ligne')}. Il se lit sur la packing list ; déposez-la, ou saisissez-le dans « Lignes de la déclaration ».</li>}
                     {manques!.champs.length > 0 && <li>ce que les documents n’indiquent pas (mettez 0 si c’est nul) :</li>}
@@ -844,13 +875,58 @@ export default function DeclarantCodageDossier() {
               <Input readOnly value={nombre(d.taux_change)} aria-label="Taux de change" className="bg-muted" />
             </Etiquette>
           ) : champDossier('taux_change', `Taux douanier : 1 ${d.devise} en XOF`, true)}
-          {champDossier('fret_total', `Fret total (${d.devise})`, true)}
-          {champDossier('assurance_total', 'Assurance totale (XOF, sans conversion)', true)}
+          <Etiquette titre="Incoterm de la facture">
+            {fige ? <Input readOnly value={incoterm} aria-label="Incoterm" /> : (
+              <ChoixListe options={ref.incoterms} valeur={incoterm} onChange={(v) => void enregistrerCase('nature_contrat', v ?? '')} />
+            )}
+          </Etiquette>
           <Etiquette titre="Régime statistique" className="sm:col-span-2">
             {fige ? <Input readOnly value={d.regime} aria-label="Régime" /> : (
               <ChoixListe options={ref.regimes} valeur={d.regime} onChange={(v) => v && void enregistrerDossier({ regime: v })} />
             )}
           </Etiquette>
+        </div>
+        {estExw(d) && (
+          <div className="mt-4 rounded-lg border p-3">
+            <h3 className="text-sm font-semibold">Mise à FOB (facture en EXW)</h3>
+            {provisoire || !lignes.length ? (
+              <div className="mt-2 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {champDossier('frais_fob', `Frais de mise à FOB (${d.devise})`, true)}
+                <p className="text-sm text-muted-foreground sm:col-span-1 lg:col-span-3">
+                  Enlèvement, douane export et manutention jusqu’au chargement. Ils s’ajoutent à chaque ligne selon sa valeur.
+                </p>
+              </div>
+            ) : (
+              <p className="mt-1 text-sm text-muted-foreground">La valeur du RFCV est déjà en FOB : rien ne s’y ajoute.</p>
+            )}
+          </div>
+        )}
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-lg border p-3">
+            <h3 className="text-sm font-semibold">Fret</h3>
+            <p className="text-sm text-muted-foreground">
+              {parAvion ? 'Fret aérien : le montant le plus élevé est retenu.' : 'Celui payé au fournisseur, à défaut celui du transporteur.'}
+            </p>
+            <div className="mt-2 grid items-end gap-4 sm:grid-cols-2">
+              {champDossier('fret_facture', `Fret de la facture (${d.devise})`, true)}
+              {champDossier('fret_transport', `Fret ${parAvion ? 'de la LTA' : 'du BL'} (${d.devise})`, true)}
+              {champDossier('fret_rfcv', `Fret du RFCV (${d.devise})`, true)}
+              {retenu('fret_total', `Fret retenu (${d.devise})`, sourcesFret > 0)}
+            </div>
+          </div>
+          <div className="rounded-lg border p-3">
+            <h3 className="text-sm font-semibold">Assurance</h3>
+            <p className="text-sm text-muted-foreground">Le montant le plus élevé est retenu.</p>
+            <div className="mt-2 grid items-end gap-4 sm:grid-cols-2">
+              {champDossier('assurance_facture', `Assurance du fournisseur (${d.devise})`, true)}
+              {champDossier('assurance_locale', 'Assurance locale (XOF)', true)}
+              {champDossier('assurance_rfcv', `Assurance du RFCV (${d.devise})`, true)}
+              {retenu('assurance_total', 'Assurance retenue (XOF)', sourcesAssurance > 0)}
+            </div>
+            {!lecture && d.assurance_locale === null && (d.assurance_facture ?? d.assurance_rfcv) !== null && (
+              <p className="mt-2 text-sm font-medium">Assurance locale à fournir : elle est exigée même si le fournisseur a déjà assuré la marchandise.</p>
+            )}
+          </div>
         </div>
         <details className="mt-4 rounded-lg border p-3">
           <summary className="cursor-pointer text-sm font-medium">Autres cases du formulaire SYDAM</summary>
@@ -884,6 +960,32 @@ export default function DeclarantCodageDossier() {
               ? 'Chaque ligne du RFCV reste à part. Elle s’éclate (1.1, 1.2…) si ses articles n’ont pas le même code ou la même origine.'
               : 'Même code et même origine : une seule ligne. Avec le RFCV, ce sont ses lignes qui comptent.'}
           </p>
+          {provisoire && !lecture && (
+            <p className="mt-3 rounded-lg border border-amber-500 bg-amber-500/10 p-3 text-sm">
+              <strong>Valeurs provisoires.</strong> Elles viennent de la facture. Le RFCV fixera la valeur définitive.
+            </p>
+          )}
+          {valeurs.length > 0 && (
+            <div className="mt-3 rounded-lg border p-3">
+              <h3 className="text-sm font-semibold">Valeurs FOB du RFCV</h3>
+              <p className="text-sm text-muted-foreground">Elles sont définitives et remplacent celles de la facture.</p>
+              <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {valeurs.map((v) => (
+                  <Etiquette key={v.numero} titre={`Ligne ${v.numero} (${d.devise})`}>
+                    <Champ
+                      numerique valeur={v.valeur} etiquette={`Valeur du RFCV, ligne ${v.numero}`} lecture={fige}
+                      onValider={(x) => enregistrerValeurRfcv(v.numero, x as number | null, d.devise)}
+                    />
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {v.autre ? `Lu : ${v.autre}. À saisir en ${d.devise}.`
+                        : v.facture === null ? 'Facture : —'
+                          : `Facture : ${nombre(v.facture)}${v.valeur !== null && Math.abs(v.valeur - v.facture) > 0.01 ? ` (écart ${v.valeur > v.facture ? '+' : '−'}${nombre(Math.round(Math.abs(v.valeur - v.facture) * 100) / 100)})` : ''}`}
+                    </span>
+                  </Etiquette>
+                ))}
+              </div>
+            </div>
+          )}
           {ecarts.length > 0 && (
             <div className="mt-3 rounded-lg border border-amber-500 bg-amber-500/10 p-3 text-sm">
               <p className="font-semibold">Écarts avec le RFCV — à contrôler</p>
@@ -1051,7 +1153,7 @@ export default function DeclarantCodageDossier() {
                         </span>
                       )}
                     </p>
-                    <Etiquette titre={`FOB (${d.devise})`} className="lg:col-span-2"><Champ numerique valeur={l.valeur_fob} etiquette={`FOB, article ${n}`} lecture={fige} onValider={maj('valeur_fob')} /></Etiquette>
+                    <Etiquette titre={`Facture (${d.devise})`} className="lg:col-span-2"><Champ numerique valeur={l.valeur_fob} etiquette={`FOB, article ${n}`} lecture={fige} onValider={maj('valeur_fob')} /></Etiquette>
                     <Etiquette titre="Poids brut (kg)" className="lg:col-span-2"><Champ numerique valeur={l.poids_brut} etiquette={`Poids brut, article ${n}`} lecture={fige} onValider={maj('poids_brut')} /></Etiquette>
                     <Etiquette titre="Poids net (kg)" className="lg:col-span-2"><Champ numerique valeur={l.poids_net} etiquette={`Poids net, article ${n}`} lecture={fige} onValider={maj('poids_net')} /></Etiquette>
                     <Etiquette titre="Quantité" className="lg:col-span-2"><Champ numerique valeur={l.quantite} etiquette={`Quantité, article ${n}`} lecture={fige} onValider={maj('quantite')} /></Etiquette>

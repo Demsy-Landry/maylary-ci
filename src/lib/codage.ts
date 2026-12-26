@@ -86,7 +86,6 @@ export const RUBRIQUES_FORMULAIRE: { titre: string; cases: { cle: string; libell
   {
     titre: 'Règlement financier',
     cases: [
-      { cle: 'nature_contrat', libelle: 'Nature du contrat (CFR, FOB…)' },
       { cle: 'relation_acheteur', libelle: 'Relation acheteur / vendeur' },
       { cle: 'banque', libelle: 'Banque domiciliataire' },
       { cle: 'domiciliation', libelle: 'N° du dossier de domiciliation' },
@@ -173,6 +172,14 @@ export interface DossierCodage {
   taux_change: number | null;
   fret_total: number | null;
   assurance_total: number | null;
+  /** Ce que chaque pièce écrit. La base en tire fret_total et assurance_total. */
+  frais_fob: number | null;
+  fret_facture: number | null;
+  fret_transport: number | null;
+  fret_rfcv: number | null;
+  assurance_facture: number | null;
+  assurance_locale: number | null;
+  assurance_rfcv: number | null;
   regime: string;
   entete: Record<string, string>;
   alertes: string[];
@@ -255,7 +262,11 @@ export interface GroupeCodage {
   code_en_base: boolean;
   origine: string | null;
   quantite: number | null;
+  /** La valeur retenue, celle qui se déclare. */
   valeur_fob: number | null;
+  /** Ce que la facture écrit pour ces articles. */
+  fob_facture: number | null;
+  source_fob: 'rfcv' | 'mise_a_fob' | 'facture';
   poids_brut: number | null;
   poids_net: number | null;
   /** Le poids brut ne vient pas des articles : il se saisit pour la ligne. */
@@ -265,6 +276,49 @@ export interface GroupeCodage {
 const totalOuRien = (valeurs: (number | null)[]) =>
   valeurs.some((v) => v === null) ? null : Math.round(valeurs.reduce<number>((t, v) => t + (v ?? 0), 0) * 1e6) / 1e6;
 
+const centimes = (n: number) => Math.round(n * 100 + 1e-6) / 100;
+
+/** Seul l'EXW demande une mise à FOB. */
+export const estExw = (d: Pick<DossierCodage, 'entete'>) => (d.entete?.nature_contrat ?? '').trim().toUpperCase() === 'EXW';
+
+type BaseFob = Pick<DossierCodage, 'poids_lignes' | 'rfcv_lignes' | 'devise' | 'entete' | 'frais_fob'>;
+
+/**
+ * Le FOB retenu pour chaque groupe. La valeur du RFCV est définitive ; éclatée,
+ * elle suit les proportions de la facture. Sans RFCV, l'EXW reçoit ses frais.
+ * On arrondit le cumul, pas les parts : la somme retombe sur le total.
+ */
+function valoriser(d: BaseFob, groupes: { ligne: number | null; facture: number | null }[]) {
+  const partager = (total: number, parts: number[]) => {
+    const somme = parts.reduce((s, p) => s + p, 0);
+    if (somme <= 0) return parts.map(() => null);
+    let cumul = 0;
+    return parts.map((p) => {
+      const avant = centimes((total * cumul) / somme);
+      cumul += p;
+      return centimes(centimes((total * cumul) / somme) - avant);
+    });
+  };
+  const factures = groupes.map((g) => g.facture);
+  const total = totalOuRien(factures);
+  const majores =
+    total === null || d.frais_fob === null ? null : d.frais_fob === 0 ? factures : partager(total + d.frais_fob, factures as number[]);
+  return groupes.map((g, i): Pick<GroupeCodage, 'valeur_fob' | 'source_fob'> => {
+    const r = g.ligne === null ? undefined : d.rfcv_lignes?.find((x) => x.numero === g.ligne);
+    if (r && r.valeur_fob !== null && r.valeur_fob !== undefined) {
+      const source_fob = 'rfcv' as const;
+      if (r.devise !== d.devise) return { valeur_fob: null, source_fob };
+      const soeurs = groupes.flatMap((x, k) => (x.ligne === g.ligne ? [k] : []));
+      if (soeurs.length === 1) return { valeur_fob: r.valeur_fob, source_fob };
+      const somme = totalOuRien(soeurs.map((k) => factures[k]));
+      if (somme === null) return { valeur_fob: null, source_fob };
+      if (somme === r.valeur_fob) return { valeur_fob: g.facture, source_fob };
+      return { valeur_fob: partager(r.valeur_fob, soeurs.map((k) => factures[k]!))[soeurs.indexOf(i)], source_fob };
+    }
+    return estExw(d) ? { valeur_fob: majores?.[i] ?? null, source_fob: 'mise_a_fob' } : { valeur_fob: g.facture, source_fob: 'facture' };
+  });
+}
+
 /**
  * Les lignes de la déclaration.
  *
@@ -273,7 +327,7 @@ const totalOuRien = (valeurs: (number | null)[]) =>
  * ligne s'éclate. C'est la règle de `codage_grouper` en base, qui fait foi pour
  * le calcul ; celle-ci sert à l'écran et aux impressions. À changer ensemble.
  */
-export function grouper(d: Pick<DossierCodage, 'poids_lignes' | 'rfcv_lignes'>, lignes: LigneCodage[]): GroupeCodage[] {
+export function grouper(d: BaseFob, lignes: LigneCodage[]): GroupeCodage[] {
   const parCle = new Map<string, { cle: string; articles: LigneCodage[] }>();
   for (const l of lignes) {
     const cle = [l.ligne_rfcv ?? '', l.hs_code ?? '', (l.origine ?? '').trim().toUpperCase()].join('|');
@@ -292,6 +346,9 @@ export function grouper(d: Pick<DossierCodage, 'poids_lignes' | 'rfcv_lignes'>, 
     (a, b) => (a.articles[0].ligne_rfcv ?? Infinity) - (b.articles[0].ligne_rfcv ?? Infinity) || 0,
   );
   const compte = new Map<number, number>();
+  const valeurs = valoriser(
+    d, groupes.map(({ articles }) => ({ ligne: articles[0].ligne_rfcv, facture: totalOuRien(articles.map((a) => a.valeur_fob)) })),
+  );
   return groupes.map(({ cle, articles }, i) => {
     const [premier] = articles;
     const n = premier.ligne_rfcv;
@@ -311,7 +368,8 @@ export function grouper(d: Pick<DossierCodage, 'poids_lignes' | 'rfcv_lignes'>, 
       code_en_base: premier.code_en_base,
       origine: (premier.origine ?? '').trim().toUpperCase() || null,
       quantite: totalOuRien(articles.map((a) => a.quantite)),
-      valeur_fob: totalOuRien(articles.map((a) => a.valeur_fob)),
+      ...valeurs[i],
+      fob_facture: totalOuRien(articles.map((a) => a.valeur_fob)),
       poids_brut: brut ?? saisi?.brut ?? rfcv?.poids_brut ?? null,
       poids_net: totalOuRien(articles.map((a) => a.poids_net)) ?? saisi?.net ?? rfcv?.poids_net ?? null,
       poids_a_saisir: brut === null,
@@ -338,7 +396,6 @@ export function ecartsRfcv(d: DossierCodage, groupes: GroupeCodage[]): string[] 
       if (attendu !== null && total !== null && Math.abs(attendu - total) > marge)
         ecarts.push(`Ligne ${r.numero} : ${quoi} de ${String(attendu).replace('.', ',')} ${unite} au RFCV, ${String(total).replace('.', ',')} pour ses articles.`);
     };
-    if (r.devise === d.devise) compare('valeur FOB', d.devise, r.valeur_fob, miens.map((g) => g.valeur_fob), 0.01 * miens.length);
     compare('poids brut', 'kg', r.poids_brut, miens.map((g) => g.poids_brut), 0.01);
     const chiffres = (r.hs_code ?? '').replace(/\D/g, '');
     if (chiffres.length >= 6 && miens.length === 1 && miens[0].hs_code && !miens[0].hs_code.replace(/\D/g, '').startsWith(chiffres.slice(0, 6)))
@@ -347,16 +404,46 @@ export function ecartsRfcv(d: DossierCodage, groupes: GroupeCodage[]): string[] 
   return ecarts;
 }
 
+/**
+ * Ligne par ligne, la valeur du RFCV et celle de la facture. Toute ligne citée
+ * par un article y figure, même si le RFCV n'a pas pu être lu.
+ */
+export function valeursRfcv(d: DossierCodage, groupes: GroupeCodage[]) {
+  const numeros = new Set([...(d.rfcv_lignes ?? []).map((r) => r.numero), ...groupes.flatMap((g) => g.ligne_rfcv ?? [])]);
+  return [...numeros].sort((a, b) => a - b).map((numero) => {
+    const r = d.rfcv_lignes?.find((x) => x.numero === numero);
+    const miens = groupes.filter((g) => g.ligne_rfcv === numero);
+    const valeur = r?.valeur_fob ?? null;
+    return {
+      numero,
+      valeur: valeur !== null && r?.devise === d.devise ? valeur : null,
+      /** Lue dans une autre devise : à ressaisir. */
+      autre: valeur !== null && r?.devise !== d.devise ? `${String(valeur).replace('.', ',')} ${r?.devise ?? '(devise illisible)'}` : null,
+      facture: miens.length ? totalOuRien(miens.map((g) => g.fob_facture)) : null,
+    };
+  });
+}
+
+/** La valeur vient encore de la facture : le résultat n'est qu'une faisabilité. */
+export const estProvisoire = (groupes: GroupeCodage[]) => groupes.some((g) => g.source_fob !== 'rfcv');
+
 /** Ce qui empêche encore le calcul des droits : articles par numéro, lignes de même. */
 export function manquesAuCalcul(d: DossierCodage, lignes: LigneCodage[]) {
   const articles = (f: (l: LigneCodage) => boolean) => lignes.flatMap((l, i) => (f(l) ? [String(i + 1)] : []));
   const avecRfcv = lignes.some((l) => l.ligne_rfcv !== null);
+  const groupes = grouper(d, lignes);
+  const sansFacture = new Set(groupes.filter((g) => g.valeur_fob === null).flatMap((g) => g.articles).filter((l) => l.valeur_fob === null).map((l) => l.id));
   return {
-    champs: (['taux_change', 'fret_total', 'assurance_total'] as const).filter((c) => d[c] === null),
+    champs: (['taux_change', 'frais_fob', 'fret_total', 'assurance_total'] as const).filter((c) =>
+      c === 'frais_fob' ? d.frais_fob === null && groupes.some((g) => g.source_fob === 'mise_a_fob')
+        // Le taux manquant est la vraie question : l'assurance suivra.
+        : c === 'assurance_total' ? d.assurance_total === null && !(d.taux_change === null && (d.assurance_facture ?? d.assurance_rfcv) !== null)
+          : d[c] === null),
     codes: articles((l) => !l.code_en_base),
-    valeurs: articles((l) => l.valeur_fob === null),
+    valeurs: articles((l) => sansFacture.has(l.id)),
+    rfcv: groupes.filter((g) => g.source_fob === 'rfcv' && g.valeur_fob === null && g.fob_facture !== null).map((g) => g.numero),
     rattachements: avecRfcv ? articles((l) => l.ligne_rfcv === null) : [],
-    poids: grouper(d, lignes).filter((g) => !g.poids_brut).map((g) => g.numero),
+    poids: groupes.filter((g) => !g.poids_brut).map((g) => g.numero),
   };
 }
 

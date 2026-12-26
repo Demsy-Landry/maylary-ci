@@ -127,7 +127,8 @@ const CONSIGNE_EXTRACTION = `Tu lis les pièces d'un dossier d'importation (fact
 - RFCV (rapport final de classification et de valeur) : relève dans rfcv_lignes chaque ligne de son résumé, telle qu'écrite, avec son numéro. Puis donne à chaque article de la facture ligne_rfcv, le numéro de la ligne du RFCV qui le contient, d'après la désignation, la quantité, la valeur et l'origine. Une ligne du RFCV réunit souvent plusieurs articles : leurs valeurs doivent retomber sur la sienne. Si le rattachement n'est pas certain, mets null et dis-le dans les alertes. Sans RFCV, rfcv_lignes est vide et ligne_rfcv vaut null partout.
 - Un poids écrit au RFCV pour une ligne reste dans rfcv_lignes : ne le reporte pas sur les articles.
 - Une ligne par article de la facture, dans l'ordre de la facture, sans regrouper. Sans facture, une ligne par ligne du RFCV. Les lignes de frais (transport, emballage, assurance) ne sont pas des articles.
-- valeur_fob est le montant total de la ligne tel que facturé, pas le prix unitaire. Si l'incoterm n'est pas FOB ou FCA, relève quand même le montant et signale dans les alertes que la valeur est à ramener au FOB.
+- valeur_fob est le montant total de la ligne tel que facturé, pas le prix unitaire. Relève-le tel quel quel que soit l'incoterm : n'ajoute ni ne retranche aucun frais. Si une pièce dit que les prix des lignes comprennent le fret ou l'assurance, signale-le dans les alertes.
+- montants : ce que chaque pièce écrit pour le fret, l'assurance et les frais de départ. Ne compare pas et ne choisis pas : relève chacun sous sa nature, un seul montant total par nature, et omets ce qui n'est pas écrit (« as agreed » n'est pas un montant). fret_facture : le fret facturé par le fournisseur. fret_transport : le total du transport sur la LTA ou le connaissement, surcharges carburant et sûreté comprises. assurance_facture : celle du fournisseur. assurance_locale : le certificat ou la police d'un assureur de Côte d'Ivoire. frais_fob : seulement si la facture est en EXW, le total des frais écrits jusqu'au chargement au départ (emballage, enlèvement, douane export, manutention).
 - designation : reprends la référence et la désignation de la facture, complétées de ce que les pièces disent de la matière, de la composition, du numéro CAS, de l'usage et du conditionnement. C'est sur ce texte que l'article sera classé.
 - Les nombres sont rendus sans séparateur de milliers, avec un point décimal. Attention aux notations 1.234,56 et 1,234.56.
 - formulaire : relève ce que les pièces écrivent, sans rien déduire. Une case absente vaut "".
@@ -154,6 +155,18 @@ const SCHEMA_FORMULAIRE = objet({
   montant_transfert: texte('Montant total de la facture, chiffres et point décimal seulement'),
 });
 
+const NATURES = ['fret_facture', 'fret_transport', 'fret_rfcv', 'assurance_facture', 'assurance_locale', 'assurance_rfcv', 'frais_fob'] as const;
+type Nature = (typeof NATURES)[number];
+const NOMS_MONTANTS: Record<Nature, string> = {
+  fret_facture: 'Fret de la facture',
+  fret_transport: 'Fret de la LTA ou du connaissement',
+  fret_rfcv: 'Fret du RFCV',
+  assurance_facture: 'Assurance de la facture',
+  assurance_locale: 'Assurance locale',
+  assurance_rfcv: 'Assurance du RFCV',
+  frais_fob: 'Frais de mise à FOB',
+};
+
 const SCHEMA_EXTRACTION = objet({
   expediteur: texte('Raison sociale, adresse et pays du vendeur ou expéditeur'),
   destinataire: texte("Raison sociale et adresse de l'importateur ou destinataire"),
@@ -162,10 +175,10 @@ const SCHEMA_EXTRACTION = objet({
   devise: texte('Devise de la facture'),
   poids_brut_total: nombre('Poids brut total en kg'),
   nombre_colis: nombre('Nombre total de colis'),
-  fret_total: nombre('Montant total du fret'),
-  fret_devise: texte('Devise du fret'),
-  assurance_total: nombre("Montant total de l'assurance"),
-  assurance_devise: texte("Devise de l'assurance"),
+  montants: liste(
+    objet({ nature: { type: 'string', enum: [...NATURES] }, montant: { type: 'number' }, devise: texte('Devise de ce montant') }),
+    'Fret, assurance et frais de départ, tels que chaque pièce les écrit',
+  ),
   lignes: liste(
     objet({
       designation: texte('Référence, désignation et caractéristiques utiles au classement'),
@@ -201,10 +214,7 @@ interface Extraction {
   devise: string;
   poids_brut_total: number | null;
   nombre_colis: number | null;
-  fret_total: number | null;
-  fret_devise: string;
-  assurance_total: number | null;
-  assurance_devise: string;
+  montants: { nature: Nature; montant: number; devise: string }[];
   lignes: {
     designation: string;
     quantite: number | null;
@@ -301,23 +311,21 @@ async function extraire(base: Base, client: Anthropic, modele: string, mesure: M
   const devise = codeDevise(lu.devise);
   if (!devise) alertes.push("La devise de la facture n'a pas été reconnue : choisissez-la.");
 
-  // Le fret se convertit avec la devise du dossier : une autre devise y serait
-  // convertie au mauvais taux.
-  let fret = positif(lu.fret_total);
-  const deviseFret = codeDevise(lu.fret_devise);
-  if (fret !== null && (!deviseFret || deviseFret !== devise)) {
-    alertes.push(`Fret relevé : ${fret} ${lu.fret_devise || '(devise illisible)'}, différent de la devise du dossier. À saisir après conversion.`);
-    fret = null;
+  // La base compare et retient le plus élevé. Chaque montant doit donc être
+  // dans la devise attendue : une autre serait convertie au mauvais taux.
+  const montants: Partial<Record<Nature, number>> = {};
+  for (const m of lu.montants) {
+    const montant = positif(m.montant);
+    if (montant === null) continue;
+    const attendue = m.nature === 'assurance_locale' ? 'XOF' : devise;
+    if (!attendue || codeDevise(m.devise) !== attendue) {
+      alertes.push(`${NOMS_MONTANTS[m.nature]} : ${montant} ${m.devise || '(devise illisible)'}. À saisir en ${attendue ?? 'devise du dossier'}.`);
+    } else {
+      montants[m.nature] = Math.max(montant, montants[m.nature] ?? 0);
+    }
   }
-  // L'assurance se tient en XOF et ne se convertit pas (brief § 4.3).
-  let assurance = positif(lu.assurance_total);
-  if (assurance !== null && codeDevise(lu.assurance_devise) !== 'XOF') {
-    alertes.push(`Assurance relevée : ${assurance} ${lu.assurance_devise || '(devise illisible)'}. L'assurance se saisit en XOF.`);
-    assurance = null;
-  }
-  if (lu.incoterm.trim() && !/^\s*(FOB|FCA)\b/i.test(lu.incoterm)) {
-    alertes.push(`Incoterm de la facture : ${lu.incoterm.trim()}. Vérifiez que les valeurs sont bien ramenées au FOB.`);
-  }
+  const sigle = [lu.formulaire.nature_contrat, lu.incoterm].map((t) => t.trim().slice(0, 3).toUpperCase()).find((t) => INCOTERMS.includes(t)) ?? '';
+  lu.formulaire.nature_contrat = sigle;
 
   // Deux lignes du RFCV sous un même numéro : la lecture s'est trompée.
   const numeros = lu.rfcv_lignes.map((l) => l.numero);
@@ -327,6 +335,13 @@ async function extraire(base: Base, client: Anthropic, modele: string, mesure: M
   const rattacher = (n: number | null) => (n !== null && rfcv.some((l) => l.numero === n) ? n : null);
   if (rfcv.length && lu.lignes.some((l) => rattacher(l.ligne_rfcv) === null)) {
     alertes.push("Des articles n'ont pas pu être rattachés à une ligne du RFCV : indiquez-la sur chacun.");
+  }
+
+  if (rfcv.some((l) => positif(l.valeur_fob) !== null && codeDevise(l.devise) !== devise)) {
+    alertes.push('Le RFCV est dans une autre devise que la facture : saisissez ses valeurs dans la devise du dossier.');
+  }
+  if (!rfcv.length && ['CFR', 'CPT', 'CIF', 'CIP', 'DAP', 'DPU', 'DDP'].includes(sigle)) {
+    alertes.push(`Facture en ${sigle} sans RFCV : si les prix des articles comprennent déjà le fret ou l'assurance, corrigez leur FOB, sinon ils compteraient deux fois.`);
   }
 
   // Relire remplace les lignes. Le code d'un article qu'on retrouve se garde :
@@ -353,8 +368,7 @@ async function extraire(base: Base, client: Anthropic, modele: string, mesure: M
       devise,
       poids_brut_total: positif(lu.poids_brut_total),
       nombre_colis: colis === null ? null : Math.round(colis),
-      fret_total: fret,
-      assurance_total: assurance,
+      ...montants,
       rfcv_lignes: rfcv.map((l) => ({
         numero: l.numero,
         hs_code: l.hs_code.trim() || null,

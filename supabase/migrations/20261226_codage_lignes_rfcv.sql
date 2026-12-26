@@ -15,6 +15,20 @@
 -- un code suffit à éclater ou à réunir. `src/lib/codage.ts` (grouper) applique
 -- la même règle pour l'écran ; les deux doivent rester d'accord.
 --
+-- LA VALEUR DU RFCV EST DÉFINITIVE
+--
+-- Le RFCV est délivré par la DARRV, organe de la douane, qui peut redresser une
+-- facture jugée trop basse. Le FOB d'une ligne est donc celui du RFCV, jamais
+-- celui de la facture. Si la ligne est éclatée, ses sous-lignes gardent leurs
+-- proportions de facture et retombent exactement sur la valeur du RFCV.
+--
+-- Sans RFCV (faisabilité), le FOB vient de la facture. Seul l'EXW demande une
+-- mise à FOB : les frais jusqu'à bord s'ajoutent à la valeur de chaque ligne.
+-- La DARRV l'a souvent déjà faite : rien ne s'ajoute à une valeur du RFCV.
+--
+-- LE PLUS ÉLEVÉ L'EMPORTE : fret aérien de la facture ou de la LTA ; assurance
+-- du fournisseur ou assurance locale.
+--
 -- LE POIDS NE SE RÉPARTIT TOUJOURS PAS. Celui d'une ligne est, dans l'ordre :
 -- la somme de ses articles si tous en portent un ; celui saisi pour la ligne ;
 -- celui du RFCV si la ligne n'est pas éclatée. Sinon il manque.
@@ -26,19 +40,32 @@ alter table app_e08c374bc4_codage_dossiers
   add column rfcv_lignes jsonb not null default '[]'::jsonb check (jsonb_typeof(rfcv_lignes) = 'array'),
   -- « rfcv|code|origine|articles » → { brut, net }, saisi par le déclarant. Un
   -- poids vaut pour les articles pesés : qu'un seul entre ou sorte, il se redemande.
-  add column poids_lignes jsonb not null default '{}'::jsonb check (jsonb_typeof(poids_lignes) = 'object');
+  add column poids_lignes jsonb not null default '{}'::jsonb check (jsonb_typeof(poids_lignes) = 'object'),
+  -- Ce que chaque pièce écrit. Dès qu'une source est connue, fret_total et
+  -- assurance_total sont les montants RETENUS et ne se saisissent plus.
+  -- En devise du dossier, sauf l'assurance locale, en XOF.
+  add column frais_fob          numeric check (frais_fob >= 0),
+  add column fret_facture       numeric check (fret_facture >= 0),
+  add column fret_transport     numeric check (fret_transport >= 0),
+  add column fret_rfcv          numeric check (fret_rfcv >= 0),
+  add column assurance_facture  numeric check (assurance_facture >= 0),
+  add column assurance_locale   numeric check (assurance_locale >= 0),
+  add column assurance_rfcv     numeric check (assurance_rfcv >= 0);
 -- Une rangée par ligne de déclaration ; ligne_id désigne son premier article.
 alter table app_e08c374bc4_codage_liquidations add column numero text;
 
 grant insert (ligne_rfcv), update (ligne_rfcv) on app_e08c374bc4_codage_lignes to authenticated;
-grant insert (poids_lignes), update (poids_lignes) on app_e08c374bc4_codage_dossiers to authenticated;
+grant insert (poids_lignes, rfcv_lignes, frais_fob, fret_facture, fret_transport, fret_rfcv, assurance_facture, assurance_locale, assurance_rfcv),
+      update (poids_lignes, rfcv_lignes, frais_fob, fret_facture, fret_transport, fret_rfcv, assurance_facture, assurance_locale, assurance_rfcv)
+  on app_e08c374bc4_codage_dossiers to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Les lignes de la déclaration
 -- ---------------------------------------------------------------------------
 create function app_e08c374bc4_codage_grouper(p_dossier uuid)
 returns table (rang bigint, numero text, cle text, ligne_rfcv integer, hs_code text, origine text, designation text,
-               articles uuid[], valeur_fob numeric, poids_brut numeric, poids_net numeric)
+               articles uuid[], valeur_fob numeric, poids_brut numeric, poids_net numeric,
+               fob_facture numeric, source_fob text)
 language sql stable security definer set search_path = public, pg_temp as $$
   with a as (
     select l.*, upper(btrim(coalesce(l.origine, ''))) orig,
@@ -60,17 +87,40 @@ language sql stable security definer set search_path = public, pg_temp as $$
            row_number() over (partition by rfcv order by premier) sous,
            row_number() over (order by rfcv nulls last, premier) rang
     from g
+  ), c as (
+    -- Cumuls dans la ligne du RFCV et dans tout le dossier : arrondir le cumul
+    -- plutôt que chaque part fait retomber la somme sur le total, au centime.
+    select r.*,
+           case when bool_and(fob is not null) over (partition by rfcv) then sum(fob) over (partition by rfcv) end total_ligne,
+           sum(fob) over (partition by rfcv order by rang) cumul_ligne,
+           case when bool_and(fob is not null) over () then sum(fob) over () end total,
+           sum(fob) over (order by rang) cumul
+    from r
   )
   select r.rang,
          case when r.rfcv is null then r.rang::text when r.soeurs = 1 then r.rfcv::text else r.rfcv || '.' || r.sous end,
-         r.cle, r.rfcv, r.code, nullif(r.orig, ''), r.nom, r.ids, r.fob,
+         r.cle, r.rfcv, r.code, nullif(r.orig, ''), r.nom, r.ids,
+         case f.source
+           when 'rfcv' then case
+             -- Dans une autre devise, la valeur ne se compare ni ne se convertit ici.
+             when x.l->>'devise' is distinct from d.devise then null
+             when r.soeurs = 1 then f.rfcv
+             when r.total_ligne = f.rfcv then r.fob
+             when r.total_ligne > 0 then round(f.rfcv * r.cumul_ligne / r.total_ligne, 2) - round(f.rfcv * (r.cumul_ligne - r.fob) / r.total_ligne, 2) end
+           when 'mise_a_fob' then case
+             when d.frais_fob = 0 then r.fob
+             when r.total > 0 then round((r.total + d.frais_fob) * r.cumul / r.total, 2) - round((r.total + d.frais_fob) * (r.cumul - r.fob) / r.total, 2) end
+           else r.fob end,
          coalesce(r.brut, (d.poids_lignes#>>array[r.cle, 'brut'])::numeric,
                   case when r.rfcv is not null and r.soeurs = 1 then (x.l->>'poids_brut')::numeric end),
          coalesce(r.net, (d.poids_lignes#>>array[r.cle, 'net'])::numeric,
-                  case when r.rfcv is not null and r.soeurs = 1 then (x.l->>'poids_net')::numeric end)
-  from r
+                  case when r.rfcv is not null and r.soeurs = 1 then (x.l->>'poids_net')::numeric end),
+         r.fob, f.source
+  from c r
   join app_e08c374bc4_codage_dossiers d on d.id = p_dossier
   left join lateral (select l from jsonb_array_elements(d.rfcv_lignes) l where l->>'numero' = r.rfcv::text limit 1) x on true
+  cross join lateral (select (x.l->>'valeur_fob')::numeric rfcv,
+    case when x.l->>'valeur_fob' is not null then 'rfcv' when upper(btrim(d.entete->>'nature_contrat')) = 'EXW' then 'mise_a_fob' else 'facture' end source) f
   order by r.rang
 $$;
 
@@ -103,10 +153,41 @@ begin
     new.taux_change := null;
   end if;
 
+  -- Le RFCV se corrige à la main : une valeur mal lue ne doit pas rester définitive.
+  if exists (select 1 from jsonb_array_elements(new.rfcv_lignes) l
+              where jsonb_typeof(l) <> 'object' or coalesce(l->>'numero', '') !~ '^[1-9]\d{0,8}$'
+                 or exists (select 1 from unnest(array['valeur_fob', 'poids_brut', 'poids_net']) k
+                             where l ? k and jsonb_typeof(l->k) <> 'null' and (jsonb_typeof(l->k) <> 'number' or (l->>k)::numeric < 0)))
+     or (select count(*) <> count(distinct l->>'numero') from jsonb_array_elements(new.rfcv_lignes) l) then
+    raise exception 'Lignes du RFCV illisibles.' using errcode = '22023';
+  end if;
+
+  -- Le fret : par avion, le plus élevé de la facture et de la LTA. Autrement,
+  -- celui payé au fournisseur, à défaut celui du transporteur. Un mode encore
+  -- inconnu se traite comme l'avion : mieux vaut provisionner trop que trop peu.
+  if num_nonnulls(new.fret_facture, new.fret_transport, new.fret_rfcv) > 0 then
+    new.fret_total := greatest(
+      case when new.entete->>'transport_mode' in ('1', '2', '3', '5') then coalesce(new.fret_facture, new.fret_transport)
+           else greatest(new.fret_facture, new.fret_transport) end, new.fret_rfcv);
+  elsif tg_op = 'UPDATE' and num_nonnulls(old.fret_facture, old.fret_transport, old.fret_rfcv) > 0 then
+    new.fret_total := null;
+  end if;
+  -- L'assurance locale est exigée même en CIF : la plus élevée l'emporte. Celle
+  -- d'une facture se convertit pour être comparée ; sans taux, pas de réponse.
+  if num_nonnulls(new.assurance_facture, new.assurance_locale, new.assurance_rfcv) > 0 then
+    new.assurance_total := case
+      when new.taux_change is null and num_nonnulls(new.assurance_facture, new.assurance_rfcv) > 0 then null
+      else greatest(trunc(new.assurance_facture * new.taux_change), new.assurance_locale, trunc(new.assurance_rfcv * new.taux_change)) end;
+  elsif tg_op = 'UPDATE' and num_nonnulls(old.assurance_facture, old.assurance_locale, old.assurance_rfcv) > 0 then
+    new.assurance_total := null;
+  end if;
+
   if tg_op = 'UPDATE' and new.liquidation is not null
-     and (new.devise, new.taux_change, new.fret_total, new.assurance_total, new.regime, new.poids_brut_total, new.rfcv_lignes, new.poids_lignes)
+     and (new.devise, new.taux_change, new.fret_total, new.assurance_total, new.regime, new.poids_brut_total, new.rfcv_lignes, new.poids_lignes,
+          new.frais_fob, new.entete->>'nature_contrat')
          is distinct from
-         (old.devise, old.taux_change, old.fret_total, old.assurance_total, old.regime, old.poids_brut_total, old.rfcv_lignes, old.poids_lignes) then
+         (old.devise, old.taux_change, old.fret_total, old.assurance_total, old.regime, old.poids_brut_total, old.rfcv_lignes, old.poids_lignes,
+          old.frais_fob, old.entete->>'nature_contrat') then
     new.liquidation := null; new.caf_total := null; new.total_general := null; new.liquide_le := null;
   end if;
   return new;
@@ -183,6 +264,16 @@ begin
     raise exception 'Indiquez la ligne du RFCV — article(s) %.', v_fautes using errcode = '22023';
   end if;
 
+  if v_d.frais_fob is null and exists (select 1 from app_e08c374bc4_codage_grouper(p_dossier) where source_fob = 'mise_a_fob') then
+    raise exception 'Facture en EXW : renseignez les frais de mise à FOB (0 s''ils sont nuls), ou déposez le RFCV.' using errcode = '22023';
+  end if;
+
+  select string_agg(numero, ', ' order by rang) into v_fautes
+  from app_e08c374bc4_codage_grouper(p_dossier) where source_fob = 'rfcv' and valeur_fob is null;
+  if v_fautes is not null then
+    raise exception 'Valeur du RFCV à saisir en % — ligne(s) %.', v_d.devise, v_fautes using errcode = '22023';
+  end if;
+
   select string_agg(numero, ', ' order by rang) into v_fautes
   from app_e08c374bc4_codage_grouper(p_dossier) where valeur_fob is null or coalesce(poids_brut, 0) <= 0;
   if v_fautes is not null then
@@ -210,7 +301,8 @@ begin
 
   v_res := v_res || jsonb_build_object('conversion', jsonb_build_object(
     'devise', v_d.devise, 'taux', v_d.taux_change, 'fret_devise', v_d.fret_total,
-    'fob_devise', (select sum(valeur_fob) from app_e08c374bc4_codage_lignes where dossier_id = p_dossier),
+    'fob_devise', (select sum(valeur_fob) from app_e08c374bc4_codage_grouper(p_dossier)),
+    'fob_facture', (select sum(valeur_fob) from app_e08c374bc4_codage_lignes where dossier_id = p_dossier),
     'poids_entete_kg', v_d.poids_brut_total, 'poids_lignes_kg', v_poids));
 
   delete from app_e08c374bc4_codage_liquidations where dossier_id = p_dossier;
@@ -241,9 +333,11 @@ declare v_id uuid;
 begin
   insert into app_e08c374bc4_codage_dossiers
     (user_id, reference, expediteur, destinataire, poids_brut_total, nombre_colis, devise, taux_change,
-     fret_total, assurance_total, regime, entete, rfcv_lignes, poids_lignes, copie_de)
+     fret_total, assurance_total, regime, entete, rfcv_lignes, poids_lignes,
+     frais_fob, fret_facture, fret_transport, fret_rfcv, assurance_facture, assurance_locale, assurance_rfcv, copie_de)
   select user_id, btrim(coalesce(reference, '') || ' (copie)'), expediteur, destinataire, poids_brut_total,
-         nombre_colis, devise, taux_change, fret_total, assurance_total, regime, entete, rfcv_lignes, poids_lignes, id
+         nombre_colis, devise, taux_change, fret_total, assurance_total, regime, entete, rfcv_lignes, poids_lignes,
+         frais_fob, fret_facture, fret_transport, fret_rfcv, assurance_facture, assurance_locale, assurance_rfcv, id
   from app_e08c374bc4_codage_dossiers where id = p_dossier and user_id = auth.uid()
   returning id into v_id;
   if v_id is null then raise exception 'Dossier introuvable.' using errcode = '42501'; end if;
@@ -272,6 +366,14 @@ begin
     assurance_total  = coalesce((p_entete->>'assurance_total')::numeric, assurance_total),
     -- Un RFCV retiré du dossier ne doit pas continuer à fixer ses lignes.
     rfcv_lignes      = coalesce(p_entete->'rfcv_lignes', rfcv_lignes),
+    fret_rfcv        = case when p_entete ? 'rfcv_lignes' then (p_entete->>'fret_rfcv')::numeric else fret_rfcv end,
+    assurance_rfcv   = case when p_entete ? 'rfcv_lignes' then (p_entete->>'assurance_rfcv')::numeric else assurance_rfcv end,
+    -- Ce que les pièces ne disent pas a pu être saisi à la main : cela reste.
+    frais_fob         = coalesce((p_entete->>'frais_fob')::numeric, frais_fob),
+    fret_facture      = coalesce((p_entete->>'fret_facture')::numeric, fret_facture),
+    fret_transport    = coalesce((p_entete->>'fret_transport')::numeric, fret_transport),
+    assurance_facture = coalesce((p_entete->>'assurance_facture')::numeric, assurance_facture),
+    assurance_locale  = coalesce((p_entete->>'assurance_locale')::numeric, assurance_locale),
     alertes          = p_alertes
   where id = p_dossier;
   delete from app_e08c374bc4_codage_lignes where dossier_id = p_dossier;
