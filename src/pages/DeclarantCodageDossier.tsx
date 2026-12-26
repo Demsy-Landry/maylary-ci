@@ -24,8 +24,8 @@ import { taxesOrdonnees } from '@/lib/declaration';
 import { TEC_TABLE, supabase, type PositionTec } from '@/lib/supabase';
 import {
   CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, DOCUMENTS_IMPRIMABLES, MENTION_CODAGE,
-  PanneCodage, REPERAGE_MAX, RUBRIQUES_FORMULAIRE, appelerCodage, codeCorrige, formerLots, lireNombre, manquesAuCalcul, urgence,
-  type DocumentCodage, type DocumentImprimable, type DossierCodage, type LigneCodage, type Repere,
+  PanneCodage, REPERAGE_MAX, RUBRIQUES_FORMULAIRE, appelerCodage, codeCorrige, designationGroupe, ecartsRfcv, formerLots, grouper, lireNombre, manquesAuCalcul, urgence,
+  type DocumentCodage, type DocumentImprimable, type DossierCodage, type GroupeCodage, type LigneCodage, type Repere,
 } from '@/lib/codage';
 
 const fcfa = (n: number) => Math.round(n).toLocaleString('fr-FR');
@@ -93,8 +93,10 @@ function Etiquette({ titre, children, className }: { titre: string; children: Re
   );
 }
 
-const enumerer = (numeros: number[], total: number) =>
-  numeros.length === total ? 'tous les articles' : numeros.length > 12 ? `${numeros.length} articles` : `article(s) ${numeros.join(', ')}`;
+const enumerer = (numeros: string[], total: number, quoi: 'article' | 'ligne' = 'article') =>
+  numeros.length === total
+    ? quoi === 'ligne' ? 'toutes les lignes' : 'tous les articles'
+    : numeros.length > 12 ? `${numeros.length} ${quoi}s` : `${quoi}(s) ${numeros.join(', ')}`;
 
 function BadgeConfiance({ ligne }: { ligne: LigneCodage }) {
   if (!ligne.proposition_ia) return <Badge variant="outline">{ligne.hs_code ? 'Saisie manuelle' : 'Pas encore classé'}</Badge>;
@@ -194,6 +196,7 @@ export default function DeclarantCodageDossier() {
   const [recherche, setRecherche] = useState<LigneCodage | null>(null);
   const fichiers = useRef<HTMLInputElement>(null);
   const casesLues = useRef<Record<string, string>>({});
+  const poidsLus = useRef<DossierCodage['poids_lignes']>({});
   const fileCases = useRef<Promise<unknown>>(Promise.resolve());
   const moi = user?.id;
 
@@ -216,6 +219,7 @@ export default function DeclarantCodageDossier() {
     const lues = b.data as unknown as LigneCodage[];
     setD(a.data as DossierCodage);
     casesLues.current = (a.data as DossierCodage).entete ?? {};
+    poidsLus.current = (a.data as DossierCodage).poids_lignes ?? {};
     setLignes(lues);
     setDocs(c.data as DocumentCodage[]);
     return { dossier: a.data as DossierCodage, lignes: lues };
@@ -240,12 +244,13 @@ export default function DeclarantCodageDossier() {
    * nouveau après chaque correction. Un refus de la base ne se retente que si
    * une donnée change ou si on le demande.
    */
+  const groupes = useMemo(() => (d ? grouper(d, lignes) : []), [d, lignes]);
   const manques = useMemo(() => (d ? manquesAuCalcul(d, lignes) : null), [d, lignes]);
-  const complet = !!manques && lignes.length > 0 && !manques.champs.length && !manques.codes.length && !manques.valeurs.length && !manques.poids.length;
+  const complet = !!manques && lignes.length > 0 && !manques.champs.length && !manques.codes.length && !manques.valeurs.length && !manques.poids.length && !manques.rattachements.length;
   const donnees = useMemo(
     () => JSON.stringify([
-      d?.devise, d?.taux_change, d?.fret_total, d?.assurance_total, d?.regime, d?.poids_brut_total,
-      lignes.map((l) => [l.id, l.numero_ligne, l.hs_code, l.valeur_fob, l.poids_brut]),
+      d?.devise, d?.taux_change, d?.fret_total, d?.assurance_total, d?.regime, d?.poids_brut_total, d?.poids_lignes, d?.rfcv_lignes,
+      lignes.map((l) => [l.id, l.numero_ligne, l.hs_code, l.valeur_fob, l.poids_brut, l.origine, l.ligne_rfcv]),
     ]),
     [d, lignes],
   );
@@ -276,6 +281,7 @@ export default function DeclarantCodageDossier() {
       return false;
     }
     setD(data as DossierCodage);
+    poidsLus.current = (data as DossierCodage).poids_lignes ?? {};
     return true;
   };
 
@@ -303,10 +309,36 @@ export default function DeclarantCodageDossier() {
     const apres = data as unknown as LigneCodage;
     setLignes((l) => l.map((x) => (x.id === ligne.id ? apres : x)));
     // La base annule la liquidation quand une donnée qui y entre change.
-    if ('hs_code' in champs || 'valeur_fob' in champs || 'poids_brut' in champs) {
+    if (['hs_code', 'valeur_fob', 'poids_brut', 'origine', 'ligne_rfcv'].some((c) => c in champs)) {
       setD((x) => x && { ...x, liquidation: null, caf_total: null, total_general: null });
     }
     return true;
+  };
+
+  /** Le poids d'une ligne entière, quand la packing list ne le donne pas par article. */
+  const enregistrerPoids = (g: GroupeCodage, quoi: 'brut' | 'net', v: number | null) => {
+    const suite = fileCases.current.then(() => {
+      const poids = { ...poidsLus.current, [g.cle]: { ...poidsLus.current[g.cle], [quoi]: v } };
+      return enregistrerDossier({ poids_lignes: poids });
+    });
+    fileCases.current = suite.catch(() => false);
+    return suite;
+  };
+
+  /** Confirmer une ligne, c'est confirmer le code de chacun de ses articles. */
+  const confirmerGroupe = async (g: GroupeCodage) => {
+    const restants = g.articles.filter((l) => !l.hs_code_valide_par_humain);
+    if (restants.length > 1 && !window.confirm(`Confirmer le code ${g.hs_code} pour ces ${restants.length} articles ?\n\n${restants.slice(0, 15).map((l) => `• ${l.designation}`).join('\n')}${restants.length > 15 ? `\n… et ${restants.length - 15} autres` : ''}`)) return;
+    const { data, error } = await supabase
+      .from(CODAGE_LIGNES)
+      .update({ hs_code_valide_par_humain: true })
+      .in('id', restants.map((l) => l.id))
+      // Un code changé entre-temps ailleurs n'est pas celui qu'on confirme.
+      .eq('hs_code', g.hs_code!)
+      .select(COLONNES_LIGNES);
+    if (error) return void toast.error(error.message || 'La confirmation a échoué.');
+    const lues = new Map((data as unknown as LigneCodage[]).map((l) => [l.id, l]));
+    setLignes((x) => x.map((y) => lues.get(y.id) ?? y));
   };
 
   // ---------- Pièces ----------
@@ -360,9 +392,27 @@ export default function DeclarantCodageDossier() {
   };
 
   // ---------- Lecture et classement ----------
-  const classer = async (aClasser: LigneCodage[], tout = false) => {
+  /**
+   * `seul` : on demande un nouvel avis sur CET article. Sinon les codes déjà
+   * trouvés sont repris d'abord, et l'IA ne reçoit qu'un article par famille.
+   */
+  const classer = async (aClasser: LigneCodage[], tout = false, seul = false) => {
     const etape = tout ? 'Étape 2 sur 2. ' : '';
-    const ids = aClasser.map((l) => l.id);
+    let ids = aClasser.map((l) => l.id);
+    let repris = 0;
+    const reprendre = async () => {
+      const { data, error } = await supabase.rpc('app_e08c374bc4_codage_reprendre', { p_dossier: id });
+      if (error) return null;
+      repris += (data as { repris: number }).repris;
+      return (data as { a_classer: string[] }).a_classer;
+    };
+    if (!seul) {
+      setOccupe(`${etape}Recherche des articles déjà codés…`);
+      // Sans la mémoire, on classe tout : plus cher, mais jamais bloquant.
+      const restants = await reprendre();
+      if (restants) ids = ids.filter((x) => restants.includes(x));
+      if (repris) await charger();
+    }
     let faits = 0;
     let stop = false;
     setArret(null);
@@ -401,7 +451,7 @@ export default function DeclarantCodageDossier() {
       enCours(ids, true);
       await appelerCodage({ action: 'classer', ligne_id: ids[0] }).catch((e) => echouer(ids, e));
       enCours(ids, false);
-    } else {
+    } else if (ids.length) {
       // D'abord où chercher dans le tarif, puis les articles voisins ensemble.
       const reperes: Repere[] = [];
       for (let i = 0; i < ids.length && !stop; i += REPERAGE_MAX) {
@@ -442,8 +492,11 @@ export default function DeclarantCodageDossier() {
       };
       await Promise.all(Array.from({ length: EN_PARALLELE }, ouvrier));
     }
+    // Les semblables de ce qui vient d'être classé suivent, sans nouvel appel.
+    if (!seul && ids.length) await reprendre();
     await charger();
     setOccupe(null);
+    if (repris) toast.success(`${repris} article(s) codé(s) sans appeler l’IA, d’après des articles déjà trouvés.`);
   };
 
   const traiter = async () => {
@@ -583,7 +636,9 @@ export default function DeclarantCodageDossier() {
     );
   if (!d) return cadre(<Skeleton className="h-60 w-full" />);
 
-  const poidsLignes = lignes.reduce((s, l) => s + (l.poids_brut ?? 0), 0);
+  const poidsLignes = groupes.reduce((s, g) => s + (g.poids_brut ?? 0), 0);
+  const numeroDe = new Map(groupes.flatMap((g) => g.articles.map((l) => [l.id, g.numero])));
+  const ecarts = ecartsRfcv(d, groupes);
   const ecartPoids = d.poids_brut_total !== null && lignes.length > 0 ? d.poids_brut_total - poidsLignes : 0;
   const aConfirmer = lignes.filter((l) => !l.hs_code_valide_par_humain).length;
   const sansCode = lignes.filter((l) => !l.code_en_base);
@@ -645,7 +700,7 @@ export default function DeclarantCodageDossier() {
             onDrop={(e) => { e.preventDefault(); setSurvol(false); void deposer(e.dataTransfer.files); }}
             className={`mt-3 rounded-xl border-2 border-dashed p-6 text-center ${survol ? 'border-primary bg-muted' : ''}`}
           >
-            <p className="text-sm">Déposez ensemble la facture, la packing list et la LTA ou le BL : tout le dossier est traité à la suite.</p>
+            <p className="text-sm">Déposez ensemble la facture, le RFCV, la packing list et la LTA ou le BL : tout le dossier est traité à la suite.</p>
             <input ref={fichiers} type="file" multiple accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={(e) => deposer(e.target.files)} data-testid="fichiers" />
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               <Button className="bouton-anime" onClick={() => fichiers.current?.click()} disabled={!!occupe}>
@@ -708,7 +763,8 @@ export default function DeclarantCodageDossier() {
                   <ul className="mt-1 list-disc space-y-1 pl-5">
                     {manques!.codes.length > 0 && <li>un code SH du tarif : {enumerer(manques!.codes, lignes.length)}</li>}
                     {manques!.valeurs.length > 0 && <li>la valeur FOB : {enumerer(manques!.valeurs, lignes.length)}</li>}
-                    {manques!.poids.length > 0 && <li>le poids brut : {enumerer(manques!.poids, lignes.length)}. Il se lit sur la packing list ; déposez-la si elle manque.</li>}
+                    {manques!.rattachements.length > 0 && <li>la ligne du RFCV : {enumerer(manques!.rattachements, lignes.length)}</li>}
+                    {manques!.poids.length > 0 && <li>le poids brut : {enumerer(manques!.poids, groupes.length, 'ligne')}. Il se lit sur la packing list ; déposez-la, ou saisissez-le dans « Lignes de la déclaration ».</li>}
                     {manques!.champs.length > 0 && <li>ce que les documents n’indiquent pas (mettez 0 si c’est nul) :</li>}
                   </ul>
                   {manques!.champs.length > 0 && (
@@ -818,6 +874,72 @@ export default function DeclarantCodageDossier() {
         </details>
       </section>
 
+      {/* ---------- Lignes de la déclaration ---------- */}
+      {lignes.length > 0 && (
+        <section className="mt-8">
+          <h2 className="font-display text-lg font-bold">Lignes de la déclaration</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {lignes.length} article(s), {groupes.length} ligne(s).{' '}
+            {d.rfcv_lignes.length > 0 || lignes.some((l) => l.ligne_rfcv !== null)
+              ? 'Chaque ligne du RFCV reste à part. Elle s’éclate (1.1, 1.2…) si ses articles n’ont pas le même code ou la même origine.'
+              : 'Même code et même origine : une seule ligne. Avec le RFCV, ce sont ses lignes qui comptent.'}
+          </p>
+          {ecarts.length > 0 && (
+            <div className="mt-3 rounded-lg border border-amber-500 bg-amber-500/10 p-3 text-sm">
+              <p className="font-semibold">Écarts avec le RFCV — à contrôler</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">{ecarts.map((e) => <li key={e}>{e}</li>)}</ul>
+            </div>
+          )}
+          <div className="mt-3 overflow-x-auto rounded-lg border" tabIndex={0} role="region" aria-label="Lignes de la déclaration">
+            <table className="w-full text-sm tabular-nums">
+              <thead className="whitespace-nowrap bg-muted text-left text-xs">
+                <tr>
+                  {['Ligne', 'Code SH', 'Origine', 'Articles', `FOB (${d.devise})`, 'Poids brut (kg)', 'Poids net (kg)', 'DD', ''].map((t, i) => (
+                    <th key={i} className="px-3 py-2 font-semibold">{t}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {groupes.map((g) => {
+                  const restants = g.articles.filter((l) => !l.hs_code_valide_par_humain).length;
+                  return (
+                    <tr key={g.articles[0].id} data-testid="ligne">
+                      <td className="px-3 py-2 font-bold">{g.numero}</td>
+                      <td className="whitespace-nowrap px-3 py-2 font-semibold">{g.hs_code ?? '—'}</td>
+                      <td className="px-3 py-2">{g.origine ?? '—'}</td>
+                      <td className="min-w-56 px-3 py-2">{designationGroupe(g)}</td>
+                      <td className="whitespace-nowrap px-3 py-2">{nombre(g.valeur_fob) || '—'}</td>
+                      {(['brut', 'net'] as const).map((quoi) => {
+                        const valeur = quoi === 'brut' ? g.poids_brut : g.poids_net;
+                        const parArticle = g.articles.every((l) => (quoi === 'brut' ? l.poids_brut : l.poids_net) !== null);
+                        return (
+                          <td key={quoi} className="px-3 py-2">
+                            {parArticle || !g.code_en_base ? nombre(valeur) || '—' : (
+                              <Champ
+                                numerique valeur={valeur} etiquette={`Poids ${quoi}, ligne ${g.numero}`} lecture={fige} className="w-28"
+                                onValider={(v) => enregistrerPoids(g, quoi, v as number | null)}
+                              />
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="whitespace-nowrap px-3 py-2">{g.taux_dd === null ? '—' : `${nombre(g.taux_dd)} %`}</td>
+                      <td className="px-3 py-2">
+                        {restants === 0 ? <Badge className="bg-emerald-600 text-white">Confirmée</Badge> : !lecture && (
+                          <Button size="sm" variant="outline" disabled={!!occupe || !g.code_en_base} onClick={() => confirmerGroupe(g)}>
+                            <Check className="mr-1.5 h-4 w-4" /> Confirmer
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {/* ---------- Articles ---------- */}
       <section className="mt-8">
         <div className="flex flex-wrap items-center gap-3">
@@ -872,6 +994,7 @@ export default function DeclarantCodageDossier() {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-display text-sm font-bold">Article {n}</span>
+                    <Badge variant="secondary">Ligne {numeroDe.get(l.id)}</Badge>
                     <BadgeConfiance ligne={l} />
                     {l.hs_code_valide_par_humain && <Badge className="bg-emerald-600 text-white">Confirmé par vous</Badge>}
                     {classement && <span className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> classement…</span>}
@@ -928,11 +1051,21 @@ export default function DeclarantCodageDossier() {
                         </span>
                       )}
                     </p>
-                    <Etiquette titre={`FOB (${d.devise})`} className="lg:col-span-3"><Champ numerique valeur={l.valeur_fob} etiquette={`FOB, article ${n}`} lecture={fige} onValider={maj('valeur_fob')} /></Etiquette>
+                    <Etiquette titre={`FOB (${d.devise})`} className="lg:col-span-2"><Champ numerique valeur={l.valeur_fob} etiquette={`FOB, article ${n}`} lecture={fige} onValider={maj('valeur_fob')} /></Etiquette>
                     <Etiquette titre="Poids brut (kg)" className="lg:col-span-2"><Champ numerique valeur={l.poids_brut} etiquette={`Poids brut, article ${n}`} lecture={fige} onValider={maj('poids_brut')} /></Etiquette>
                     <Etiquette titre="Poids net (kg)" className="lg:col-span-2"><Champ numerique valeur={l.poids_net} etiquette={`Poids net, article ${n}`} lecture={fige} onValider={maj('poids_net')} /></Etiquette>
                     <Etiquette titre="Quantité" className="lg:col-span-2"><Champ numerique valeur={l.quantite} etiquette={`Quantité, article ${n}`} lecture={fige} onValider={maj('quantite')} /></Etiquette>
-                    <Etiquette titre="Origine" className="lg:col-span-3"><Champ valeur={l.origine} etiquette={`Origine, article ${n}`} lecture={fige} onValider={maj('origine')} /></Etiquette>
+                    <Etiquette titre="Origine" className="lg:col-span-2"><Champ valeur={l.origine} etiquette={`Origine, article ${n}`} lecture={fige} onValider={maj('origine')} /></Etiquette>
+                    <Etiquette titre="Ligne du RFCV" className="lg:col-span-2">
+                      <Champ
+                        numerique valeur={l.ligne_rfcv} etiquette={`Ligne du RFCV, article ${n}`} lecture={fige}
+                        onValider={(v) => {
+                          if (v === null || (Number.isInteger(v) && Number(v) > 0)) return enregistrerLigne(l, { ligne_rfcv: v as number | null });
+                          toast.error('La ligne du RFCV est un numéro entier, à partir de 1.');
+                          return Promise.resolve(false);
+                        }}
+                      />
+                    </Etiquette>
                   </div>
 
                   {echecs[l.id] && <p className="mt-3 text-sm text-destructive">{echecs[l.id]}</p>}
@@ -965,7 +1098,7 @@ export default function DeclarantCodageDossier() {
                       {!lecture && (
                         <div className="flex flex-wrap gap-2">
                           <Button size="sm" variant="outline" disabled={!!occupe} onClick={() => {
-                            if (!l.hs_code || window.confirm('Reclasser remplace le code et la justification de cet article. Continuer ?')) void classer([l]);
+                            if (!l.hs_code || window.confirm('Reclasser remplace le code et la justification de cet article. Continuer ?')) void classer([l], false, true);
                           }}>
                             <Sparkles className="mr-1.5 h-4 w-4" /> {l.hs_code ? 'Reclasser' : 'Classer'} cet article
                           </Button>
@@ -1004,11 +1137,11 @@ export default function DeclarantCodageDossier() {
             </p>
           ) : (
             <>
-              <div className="mt-3 overflow-x-auto rounded-lg border" tabIndex={0} role="region" aria-label="Liquidation par article">
+              <div className="mt-3 overflow-x-auto rounded-lg border" tabIndex={0} role="region" aria-label="Liquidation par ligne">
                 <table className="w-full whitespace-nowrap text-right text-sm tabular-nums">
                   <thead className="bg-muted text-xs">
                     <tr>
-                      {['Art.', 'Code SH', 'FOB', 'Fret', 'Assurance', 'CAF', 'DD', 'RST', 'PCS', 'PUA', 'PCC', 'TVA', 'Total'].map((t) => (
+                      {['Ligne', 'Code SH', 'FOB', 'Fret', 'Assurance', 'CAF', 'DD', 'RST', 'PCS', 'PUA', 'PCC', 'TVA', 'Total'].map((t) => (
                         <th key={t} className="px-3 py-2 font-semibold">{t}</th>
                       ))}
                     </tr>
@@ -1018,7 +1151,7 @@ export default function DeclarantCodageDossier() {
                       const m = Object.fromEntries(x.taxes.map((t) => [t.code, t.montant_fcfa]));
                       return (
                         <tr key={x.numero ?? i}>
-                          <td className="px-3 py-2">{i + 1}</td>
+                          <td className="px-3 py-2">{x.numero ?? i + 1}</td>
                           <td className="px-3 py-2">{x.position}</td>
                           {[x.fob_fcfa, x.fret_fcfa, x.assurance_fcfa, x.caf_fcfa, m.DD, m.RST, m.PCS, m.PUA, m.PCC, m.TVA].map((v, k) => (
                             <td key={k} className="px-3 py-2">{fcfa(v ?? 0)}</td>

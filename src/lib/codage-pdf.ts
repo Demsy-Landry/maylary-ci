@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import { ENCRE, GRIS, GRIS_CLAIR, chiffre } from '@/lib/facture-pdf';
 import { taxesOrdonnees, type LigneDeclaration, type ValeursDeclaration } from '@/lib/declaration';
 import { construireDeclarationPdf } from '@/lib/declaration-pdf';
-import { MENTION_CODAGE, codeCorrige, type DocumentImprimable, type DossierCodage, type LigneCodage, type LiquidationCodage } from '@/lib/codage';
+import { MENTION_CODAGE, codeCorrige, designationGroupe, grouper, type DocumentImprimable, type DossierCodage, type GroupeCodage, type LigneCodage, type LiquidationCodage } from '@/lib/codage';
 import { decimal, dessinerArticles, dessinerDeclaration, net } from '@/lib/codage-formulaire';
 
 /**
@@ -55,7 +55,7 @@ export function construireModeleVierge(): jsPDF {
  * Une case que le dossier ne connaît pas reste vide : le document sert à
  * savoir quoi payer, pas à faire croire que tout est renseigné.
  */
-function donneesDeclaration(d: DossierCodage, lignes: LigneCodage[], liq: LiquidationCodage) {
+function donneesDeclaration(d: DossierCodage, lignes: GroupeCodage[], liq: LiquidationCodage) {
   const e = d.entete ?? {};
   const origines = [...new Set(lignes.map((l) => l.origine).filter(Boolean))];
   const nets = lignes.map((l) => l.poids_net);
@@ -89,14 +89,14 @@ function donneesDeclaration(d: DossierCodage, lignes: LigneCodage[], liq: Liquid
     masse_nette: nets.includes(null) ? '' : n(nets.reduce<number>((t, v) => t + (v ?? 0), 0)),
   };
   const articles = lignes.map((l, i): LigneDeclaration => ({
-    cle: i, numero: String(i + 1), designation: l.designation, code_hs: l.hs_code ?? '', origine: l.origine ?? '',
+    cle: i, numero: l.numero, designation: designationGroupe(l), code_hs: l.hs_code ?? '', origine: l.origine ?? '',
     preference: '', fob: n(l.valeur_fob), poids_brut: n(l.poids_brut), poids_net: n(l.poids_net),
     quantite: n(l.quantite), unite: '', designation_tec: l.libelle_sh, taux_dd: l.taux_dd, verifie: l.code_en_base,
   }));
   return {
     valeurs,
     lignes: articles,
-    liquidation: { ...liq, lignes: liq.lignes.map((l, i) => ({ ...l, numero: String(i + 1) })) },
+    liquidation: liq,
     mention: net(mention(d.statut !== 'valide')),
   };
 }
@@ -111,6 +111,7 @@ export function construireImpression(
   const liq = d.liquidation;
   if (!liq && [...choix].some((c) => c !== 'etat')) throw new Error('Les droits ne sont pas encore calculés.');
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const groupes = grouper(d, lignes);
   const brouillon = d.statut !== 'valide';
   let commence = false;
   const ouvrir = () => {
@@ -123,27 +124,27 @@ export function construireImpression(
     const debut = ouvrir();
     dessinerDeclaration(doc, d);
     doc.addPage();
-    dessinerArticles(doc, d, lignes);
+    dessinerArticles(doc, d, groupes);
     piedDePage(doc, brouillon, debut);
   }
   if (choix.has('declaration') && liq) {
     ouvrir();
-    construireDeclarationPdf({ ...donneesDeclaration(d, lignes, liq), libelles }, doc);
+    construireDeclarationPdf({ ...donneesDeclaration(d, groupes, liq), libelles }, doc);
   }
   if (choix.has('droits') && liq) {
     const debut = ouvrir();
-    dessinerAnnexe(doc, d, lignes, liq, 'droits');
+    dessinerAnnexe(doc, d, lignes, groupes, liq, 'droits');
     piedDePage(doc, brouillon, debut);
   }
   if (choix.has('justifications') && liq) {
     const debut = ouvrir();
-    dessinerAnnexe(doc, d, lignes, liq, 'justifications');
+    dessinerAnnexe(doc, d, lignes, groupes, liq, 'justifications');
     piedDePage(doc, brouillon, debut);
   }
   return doc;
 }
 
-function dessinerAnnexe(doc: jsPDF, d: DossierCodage, lignes: LigneCodage[], liq: LiquidationCodage, partie: 'droits' | 'justifications') {
+function dessinerAnnexe(doc: jsPDF, d: DossierCodage, lignes: LigneCodage[], groupes: GroupeCodage[], liq: LiquidationCodage, partie: 'droits' | 'justifications') {
   let y = 0;
 
   const ecrire = (taille: number, gras = false, couleur = ENCRE) => {
@@ -259,7 +260,7 @@ function dessinerAnnexe(doc: jsPDF, d: DossierCodage, lignes: LigneCodage[], liq
   y += 15;
 
   // ---------- Liquidation par article ----------
-  titre('Liquidation par article (XOF)', 14);
+  titre('Liquidation par ligne (XOF)', 14);
   const codes = ['DD', 'RST', 'PCS', 'PUA', 'PCC', 'TVA'];
   tableau(
     [
@@ -272,9 +273,9 @@ function dessinerAnnexe(doc: jsPDF, d: DossierCodage, lignes: LigneCodage[], liq
     liq.lignes.map((l, i) => {
       const m = Object.fromEntries(l.taxes.map((t) => [t.code, t.montant_fcfa]));
       return [
-        String(i + 1),
+        l.numero ?? String(i + 1),
         chiffre(l.caf_fcfa),
-        `${decimal(lignes[i].taux_dd)} %`,
+        `${decimal(groupes[i].taux_dd)} %`,
         ...codes.map((code) => chiffre(m[code] ?? 0)),
         chiffre(l.taxes.reduce((s, t) => s + t.montant_fcfa, 0)),
       ];
@@ -294,10 +295,13 @@ function dessinerAnnexe(doc: jsPDF, d: DossierCodage, lignes: LigneCodage[], liq
         y += taille * 0.45;
       }
     };
-    lignes.forEach((l, i) => {
+    // Dans l'ordre des lignes : ce qu'une ligne réunit se lit d'un trait.
+    const rangs = new Map(lignes.map((l, i) => [l.id, i + 1]));
+    const articles = groupes.flatMap((g) => g.articles.map((l) => ({ l, ligne: g.numero })));
+    articles.forEach(({ l, ligne }) => {
       place(42);
       ecrire(9, true);
-      doc.text(`ARTICLE ${i + 1}`, MARGE, y + 3);
+      doc.text(`LIGNE ${ligne} — ARTICLE ${rangs.get(l.id)}`, MARGE, y + 3);
       y += 5;
       paragraphe(l.designation, 7.5, true);
       y += 1.5;

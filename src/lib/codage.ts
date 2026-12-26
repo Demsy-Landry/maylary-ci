@@ -151,6 +151,17 @@ export interface LiquidationCodage extends Liquidation {
   };
 }
 
+/** Une ligne telle que le RFCV l'écrit. */
+export interface LigneRfcv {
+  numero: number;
+  hs_code: string | null;
+  origine: string | null;
+  valeur_fob: number | null;
+  devise: string | null;
+  poids_brut: number | null;
+  poids_net: number | null;
+}
+
 export interface DossierCodage {
   id: string;
   reference: string | null;
@@ -165,6 +176,8 @@ export interface DossierCodage {
   regime: string;
   entete: Record<string, string>;
   alertes: string[];
+  rfcv_lignes: LigneRfcv[];
+  poids_lignes: Record<string, { brut?: number | null; net?: number | null }>;
   statut: 'brouillon' | 'valide';
   liquidation: LiquidationCodage | null;
   caf_total: number | null;
@@ -183,6 +196,8 @@ export interface LigneCodage {
   poids_brut: number | null;
   poids_net: number | null;
   origine: string | null;
+  /** La ligne du RFCV qui contient l'article. */
+  ligne_rfcv: number | null;
   hs_code: string | null;
   libelle_sh: string | null;
   taux_dd: number | null;
@@ -220,26 +235,134 @@ export function lireNombre(saisie: string): number | null | undefined {
 /** Ce que le déclarant peut imprimer, dans l'ordre d'impression. */
 export const DOCUMENTS_IMPRIMABLES = [
   { code: 'etat', titre: 'État de codage', aide: 'Les feuilles à déposer pour la saisie au SYDAM.' },
-  { code: 'declaration', titre: 'Déclaration en détail', aide: 'Tout ce qu’il y a à payer, article par article.' },
+  { code: 'declaration', titre: 'Déclaration en détail', aide: 'Tout ce qu’il y a à payer, ligne par ligne.' },
   { code: 'droits', titre: 'Droits et taxes', aide: 'Le calcul résumé dans un tableau.' },
   { code: 'justifications', titre: 'Justification des codes', aide: 'Pourquoi chaque code SH a été retenu.' },
 ] as const;
 export type DocumentImprimable = (typeof DOCUMENTS_IMPRIMABLES)[number]['code'];
 
-/** Ce qui empêche encore le calcul des droits. Les articles y sont par numéro. */
+/** Une ligne de la déclaration : les articles qu'elle réunit, et leurs totaux. */
+export interface GroupeCodage {
+  /** « 3 », ou « 3.2 » quand la ligne 3 du RFCV est éclatée. */
+  numero: string;
+  /** La clé de `poids_lignes`, la même que celle de la base. */
+  cle: string;
+  ligne_rfcv: number | null;
+  articles: LigneCodage[];
+  hs_code: string | null;
+  libelle_sh: string | null;
+  taux_dd: number | null;
+  code_en_base: boolean;
+  origine: string | null;
+  quantite: number | null;
+  valeur_fob: number | null;
+  poids_brut: number | null;
+  poids_net: number | null;
+  /** Le poids brut ne vient pas des articles : il se saisit pour la ligne. */
+  poids_a_saisir: boolean;
+}
+
+const totalOuRien = (valeurs: (number | null)[]) =>
+  valeurs.some((v) => v === null) ? null : Math.round(valeurs.reduce<number>((t, v) => t + (v ?? 0), 0) * 1e6) / 1e6;
+
+/**
+ * Les lignes de la déclaration.
+ *
+ * La ligne du RFCV commande : deux lignes du RFCV ne se réunissent jamais. À
+ * l'intérieur d'une ligne, même code et même origine se regroupent ; sinon la
+ * ligne s'éclate. C'est la règle de `codage_grouper` en base, qui fait foi pour
+ * le calcul ; celle-ci sert à l'écran et aux impressions. À changer ensemble.
+ */
+export function grouper(d: Pick<DossierCodage, 'poids_lignes' | 'rfcv_lignes'>, lignes: LigneCodage[]): GroupeCodage[] {
+  const parCle = new Map<string, { cle: string; articles: LigneCodage[] }>();
+  for (const l of lignes) {
+    const cle = [l.ligne_rfcv ?? '', l.hs_code ?? '', (l.origine ?? '').trim().toUpperCase()].join('|');
+    // Un article sans code n'est encore le semblable de personne.
+    const famille = l.hs_code ? cle : `${cle}|${l.id}`;
+    const g = parCle.get(famille);
+    if (g) g.articles.push(l);
+    else parCle.set(famille, { cle, articles: [l] });
+  }
+  // Tri stable : à ligne égale, l'ordre du premier article.
+  const groupes = [...parCle.values()].map((g) => ({
+    ...g,
+    // Un poids saisi vaut pour ces articles-là : qu'un seul change, il se redemande.
+    cle: `${g.cle}|${g.articles.map((a) => a.numero_ligne).sort((a, b) => a - b).join(',')}`,
+  })).sort(
+    (a, b) => (a.articles[0].ligne_rfcv ?? Infinity) - (b.articles[0].ligne_rfcv ?? Infinity) || 0,
+  );
+  const compte = new Map<number, number>();
+  return groupes.map(({ cle, articles }, i) => {
+    const [premier] = articles;
+    const n = premier.ligne_rfcv;
+    const soeurs = groupes.filter((g) => g.articles[0].ligne_rfcv === n).length;
+    if (n !== null) compte.set(n, (compte.get(n) ?? 0) + 1);
+    const saisi = d.poids_lignes?.[cle];
+    const rfcv = n !== null && soeurs === 1 ? d.rfcv_lignes?.find((r) => r.numero === n) : undefined;
+    const brut = totalOuRien(articles.map((a) => a.poids_brut));
+    return {
+      numero: n === null ? String(i + 1) : soeurs === 1 ? String(n) : `${n}.${compte.get(n)}`,
+      cle,
+      ligne_rfcv: n,
+      articles,
+      hs_code: premier.hs_code,
+      libelle_sh: premier.libelle_sh,
+      taux_dd: premier.taux_dd,
+      code_en_base: premier.code_en_base,
+      origine: (premier.origine ?? '').trim().toUpperCase() || null,
+      quantite: totalOuRien(articles.map((a) => a.quantite)),
+      valeur_fob: totalOuRien(articles.map((a) => a.valeur_fob)),
+      poids_brut: brut ?? saisi?.brut ?? rfcv?.poids_brut ?? null,
+      poids_net: totalOuRien(articles.map((a) => a.poids_net)) ?? saisi?.net ?? rfcv?.poids_net ?? null,
+      poids_a_saisir: brut === null,
+    };
+  });
+}
+
+/** « Phare avant (+ 12 articles) ». */
+export const designationGroupe = (g: GroupeCodage) =>
+  g.articles[0].designation + (g.articles.length > 1 ? ` (+ ${g.articles.length - 1} article${g.articles.length > 2 ? 's' : ''})` : '');
+
+/** Ce que la facture et le RFCV ne disent pas pareil, ligne par ligne. */
+export function ecartsRfcv(d: DossierCodage, groupes: GroupeCodage[]): string[] {
+  if (!d.rfcv_lignes?.length) return [];
+  const ecarts: string[] = [];
+  for (const r of d.rfcv_lignes) {
+    const miens = groupes.filter((g) => g.ligne_rfcv === r.numero);
+    if (!miens.length) {
+      ecarts.push(`Ligne ${r.numero} du RFCV : aucun article ne lui est rattaché.`);
+      continue;
+    }
+    const compare = (quoi: string, unite: string, attendu: number | null, valeurs: (number | null)[], marge: number) => {
+      const total = totalOuRien(valeurs);
+      if (attendu !== null && total !== null && Math.abs(attendu - total) > marge)
+        ecarts.push(`Ligne ${r.numero} : ${quoi} de ${String(attendu).replace('.', ',')} ${unite} au RFCV, ${String(total).replace('.', ',')} pour ses articles.`);
+    };
+    if (r.devise === d.devise) compare('valeur FOB', d.devise, r.valeur_fob, miens.map((g) => g.valeur_fob), 0.01 * miens.length);
+    compare('poids brut', 'kg', r.poids_brut, miens.map((g) => g.poids_brut), 0.01);
+    const chiffres = (r.hs_code ?? '').replace(/\D/g, '');
+    if (chiffres.length >= 6 && miens.length === 1 && miens[0].hs_code && !miens[0].hs_code.replace(/\D/g, '').startsWith(chiffres.slice(0, 6)))
+      ecarts.push(`Ligne ${r.numero} : le RFCV porte le code ${r.hs_code}, vous retenez ${miens[0].hs_code}.`);
+  }
+  return ecarts;
+}
+
+/** Ce qui empêche encore le calcul des droits : articles par numéro, lignes de même. */
 export function manquesAuCalcul(d: DossierCodage, lignes: LigneCodage[]) {
-  const numeros = (f: (l: LigneCodage) => boolean) => lignes.flatMap((l, i) => (f(l) ? [i + 1] : []));
+  const articles = (f: (l: LigneCodage) => boolean) => lignes.flatMap((l, i) => (f(l) ? [String(i + 1)] : []));
+  const avecRfcv = lignes.some((l) => l.ligne_rfcv !== null);
   return {
     champs: (['taux_change', 'fret_total', 'assurance_total'] as const).filter((c) => d[c] === null),
-    codes: numeros((l) => !l.code_en_base),
-    valeurs: numeros((l) => l.valeur_fob === null),
-    poids: numeros((l) => !l.poids_brut),
+    codes: articles((l) => !l.code_en_base),
+    valeurs: articles((l) => l.valeur_fob === null),
+    rattachements: avecRfcv ? articles((l) => l.ligne_rfcv === null) : [],
+    poids: grouper(d, lignes).filter((g) => !g.poids_brut).map((g) => g.numero),
   };
 }
 
 /** Ordre de la fiche — le même que celui de la liquidation en base. */
 export const COLONNES_LIGNES =
-  'id, dossier_id, numero_ligne, designation, quantite, valeur_fob, poids_brut, poids_net, origine, hs_code, libelle_sh, taux_dd, code_en_base, statut_tec, confiance, justification, justification_detaillee, proposition_ia, hs_code_valide_par_humain';
+  'id, dossier_id, numero_ligne, designation, quantite, valeur_fob, poids_brut, poids_net, origine, ligne_rfcv, hs_code, libelle_sh, taux_dd, code_en_base, statut_tec, confiance, justification, justification_detaillee, proposition_ia, hs_code_valide_par_humain';
 
 /** Le code retenu n'est plus celui que le modèle avait justifié. */
 export const codeCorrige = (l: LigneCodage) =>

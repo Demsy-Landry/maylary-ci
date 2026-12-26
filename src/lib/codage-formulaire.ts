@@ -1,6 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import { ENCRE, GRIS, chiffre } from '@/lib/facture-pdf';
-import { dateSixChiffres, repartir, type DossierCodage, type LigneCodage } from '@/lib/codage';
+import { dateSixChiffres, repartir, type DossierCodage, type GroupeCodage } from '@/lib/codage';
 
 /**
  * Les deux feuilles de l'état de codage, d'après le formulaire papier :
@@ -318,7 +318,7 @@ const somme = (valeurs: (number | null)[]) =>
  * Feuille 2 et suivantes : le tableau des articles, totaux au bas du dernier.
  * Il se remplit de ce qui est connu, avant même la liquidation.
  */
-export function dessinerArticles(doc: jsPDF, d: DossierCodage | null, lignes: LigneCodage[]) {
+export function dessinerArticles(doc: jsPDF, d: DossierCodage | null, lignes: GroupeCodage[]) {
   const { trait, ajuster } = crayon(doc);
   const bruts = somme(lignes.map((l) => l.poids_brut));
   const nets = somme(lignes.map((l) => l.poids_net));
@@ -366,7 +366,7 @@ export function dessinerArticles(doc: jsPDF, d: DossierCodage | null, lignes: Li
     lignes.slice(f * PAR_FEUILLE, (f + 1) * PAR_FEUILLE).forEach((l, i) => {
       const k = f * PAR_FEUILLE + i;
       rang(i + 2, [
-        `L${k + 1}`, l.hs_code ?? '', l.origine ?? '', ou(l.poids_brut), ou(l.poids_net), ou(l.valeur_fob),
+        `L${l.numero}`, l.hs_code ?? '', l.origine ?? '', ou(l.poids_brut), ou(l.poids_net), ou(l.valeur_fob),
         ou(frets?.[k]), ou(assurances?.[k]),
       ]);
     });

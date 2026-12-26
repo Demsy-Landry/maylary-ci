@@ -25,8 +25,9 @@ values ('MERCK-13', 1749, 35445, 2085, 700);
 create temp table d as select id from app_e08c374bc4_codage_dossiers;
 select pg_temp.verifie((select taux_change = 655.957 from app_e08c374bc4_codage_dossiers), 'l''euro vaut 655,957 même si 700 est envoyé');
 
-insert into app_e08c374bc4_codage_lignes (dossier_id, numero_ligne, designation, valeur_fob, poids_brut, hs_code)
-select d.id, n, 'Article ' || n, f, p, '3822190000'
+insert into app_e08c374bc4_codage_lignes (dossier_id, numero_ligne, designation, valeur_fob, poids_brut, hs_code, ligne_rfcv)
+-- Treize lignes au RFCV, presque toutes sous un seul code : elles restent treize.
+select d.id, n, 'Article ' || n, f, p, '3822190000', n
 from d, unnest(array[720,813,1933,2393,2308,1414,1606,1813,2618,1850,1470,1757,391],
                array[71,160,170,180,150,165,175,168,172,169,171,166,168]) with ordinality t(f, p, n);
 select pg_temp.verifie((select sum(valeur_fob) = 21086 and sum(poids_brut) = 2085 from app_e08c374bc4_codage_lignes), 'jeu conforme aux totaux : 21 086 EUR, 2 085 kg');
@@ -129,4 +130,99 @@ set local role authenticated;
 set local request.jwt.sub = '00000000-0000-0000-0000-00000000000a';
 delete from app_e08c374bc4_codage_dossiers where id = (select id from d);
 select pg_temp.verifie(not exists (select 1 from app_e08c374bc4_codage_lignes where dossier_id = (select id from d)), 'suppression en cascade');
+
+-- ---------------------------------------------------------------------------
+-- Lignes du RFCV : regrouper, éclater
+-- ---------------------------------------------------------------------------
+create temp table g as select id from app_e08c374bc4_codage_dossiers where false;
+grant all on g to service_role;
+insert into app_e08c374bc4_codage_dossiers (reference, fret_total, assurance_total) values ('GROUPES', 100, 1000);
+insert into g select id from app_e08c374bc4_codage_dossiers where reference = 'GROUPES';
+create function pg_temp.lignes() returns text language sql as $$
+  select string_agg(numero || '=' || hs_code || '/' || coalesce(origine, '') || '/' || coalesce(valeur_fob::text, '?') || '/' || coalesce(poids_brut::text, '?'), ' ' order by rang)
+  from public.app_e08c374bc4_codage_grouper((select id from pg_temp.g)) $$;
+select pg_temp.refuse('select * from app_e08c374bc4_codage_grouper((select id from g))', 'appeler le regroupement depuis le navigateur');
+
+-- Sans RFCV : même code et même origine font une ligne.
+insert into app_e08c374bc4_codage_lignes (dossier_id, numero_ligne, designation, valeur_fob, poids_brut, hs_code, origine)
+select g.id, n, 'A' || n, f, p, c, o from g, (values (1, 10, 1, '3822.19.00.00', 'CN'), (2, 20, 2, '8421.19.00.00', 'CN'), (3, 30, 3, '3822.19.00.00', ' cn ')) v(n, f, p, c, o);
+reset role;
+select pg_temp.verifie(pg_temp.lignes() = '1=3822.19.00.00/CN/40/4 2=8421.19.00.00/CN/20/2', 'sans RFCV : regroupées par code et origine');
+-- Exemple 1 : trois lignes au RFCV, un seul code, toujours trois lignes.
+update app_e08c374bc4_codage_lignes set ligne_rfcv = numero_ligne, hs_code = '3822.19.00.00' where dossier_id = (select id from g);
+select pg_temp.verifie(pg_temp.lignes() = '1=3822.19.00.00/CN/10/1 2=3822.19.00.00/CN/20/2 3=3822.19.00.00/CN/30/3', 'trois lignes du RFCV ne fusionnent jamais');
+-- Exemple 2 : une seule ligne au RFCV, un article change de code.
+update app_e08c374bc4_codage_lignes set ligne_rfcv = 1 where dossier_id = (select id from g);
+select pg_temp.verifie(pg_temp.lignes() = '1=3822.19.00.00/CN/60/6', 'même ligne, même code, même origine : la ligne principale');
+update app_e08c374bc4_codage_lignes set hs_code = '8421.19.00.00' where dossier_id = (select id from g) and numero_ligne = 2;
+select pg_temp.verifie(pg_temp.lignes() = '1.1=3822.19.00.00/CN/40/4 1.2=8421.19.00.00/CN/20/2', 'un code différent éclate la ligne');
+-- Exemple 3 : l'origine éclate aussi.
+update app_e08c374bc4_codage_lignes set origine = 'DE' where dossier_id = (select id from g) and numero_ligne = 3;
+select pg_temp.verifie(pg_temp.lignes() = '1.1=3822.19.00.00/CN/10/1 1.2=8421.19.00.00/CN/20/2 1.3=3822.19.00.00/DE/30/3', 'une origine différente éclate la ligne');
+
+-- Chaque sous-ligne se calcule avec ses propres valeurs, RPI et TS une fois.
+set local role authenticated;
+create temp table r2 as select app_e08c374bc4_codage_liquider(id) j from g;
+select pg_temp.verifie((select string_agg(l->>'numero', ' ') = '1.1 1.2 1.3' from r2, jsonb_array_elements(j->'lignes') l), 'la liquidation porte les numéros éclatés');
+select pg_temp.verifie((select bool_and((l->>'fob_fcfa')::numeric = trunc((array[10, 20, 30])[n] * 655.957)
+         and abs((l->>'fret_fcfa')::numeric - 65595 * (array[1, 2, 3])[n] / 6.0) <= 1
+         and abs((l->>'assurance_fcfa')::numeric - 1000 * (array[10, 20, 30])[n] / 60.0) <= 1)
+  from r2, jsonb_array_elements(j->'lignes') with ordinality z(l, n)), 'FOB, fret au poids et assurance au FOB, par sous-ligne');
+select pg_temp.verifie((select (j#>>'{totaux_taxes,TS}')::numeric = 20000 and (j#>>'{totaux_taxes,RPI}')::numeric = 100000 from r2), 'RPI et TS une seule fois malgré l''éclatement');
+update app_e08c374bc4_codage_lignes set origine = 'CN' where dossier_id = (select id from g) and numero_ligne = 3;
+select pg_temp.verifie((select liquidation is null from app_e08c374bc4_codage_dossiers where id = (select id from g)), 'changer une origine efface la liquidation');
+
+-- Les poids : lus, saisis, jamais répartis.
+select pg_temp.refuse('update app_e08c374bc4_codage_dossiers set rfcv_lignes = ''[]'' where id = (select id from g)', 'écrire les lignes du RFCV depuis le navigateur');
+update app_e08c374bc4_codage_lignes set poids_brut = null where dossier_id = (select id from g);
+reset role;
+update app_e08c374bc4_codage_dossiers set rfcv_lignes = '[{"numero":1,"poids_brut":12.5}]' where id = (select id from g);
+select pg_temp.verifie(pg_temp.lignes() = '1.1=3822.19.00.00/CN/40/? 1.2=8421.19.00.00/CN/20/?', 'le poids du RFCV ne se répartit pas entre sous-lignes');
+set local role authenticated;
+select pg_temp.refuse('select app_e08c374bc4_codage_liquider(id) from g', 'liquider des sous-lignes sans poids');
+update app_e08c374bc4_codage_dossiers set poids_lignes = '{"1|3822.19.00.00|CN|1,3":{"brut":8},"1|8421.19.00.00|CN|2":{"brut":4.5}}' where id = (select id from g);
+select pg_temp.refuse('update app_e08c374bc4_codage_dossiers set poids_lignes = ''{"x":{"brut":-1}}'' where id = (select id from g)', 'saisir un poids négatif');
+reset role;
+select pg_temp.verifie(pg_temp.lignes() = '1.1=3822.19.00.00/CN/40/8 1.2=8421.19.00.00/CN/20/4.5', 'le poids saisi vaut pour sa sous-ligne');
+update app_e08c374bc4_codage_lignes set hs_code = '3822.19.00.00' where dossier_id = (select id from g);
+select pg_temp.verifie(pg_temp.lignes() = '1=3822.19.00.00/CN/60/12.5', 'ligne réunie : le poids saisi avant ne vaut plus, celui du RFCV revient');
+set local role authenticated;
+select app_e08c374bc4_codage_liquider(id) is not null from g;
+update app_e08c374bc4_codage_lignes set ligne_rfcv = null where dossier_id = (select id from g) and numero_ligne = 2;
+select pg_temp.refuse('select app_e08c374bc4_codage_liquider(id) from g', 'liquider un article sans ligne du RFCV');
+
+-- ---------------------------------------------------------------------------
+-- La mémoire des articles
+-- ---------------------------------------------------------------------------
+reset role;
+select pg_temp.verifie((select reference is null and voisine = 'sachet plastique imprimé' from app_e08c374bc4_codage_cles('Sachet plastique 10x20 cm, imprimé')), 'les dimensions s''effacent');
+select pg_temp.verifie((select reference = 'SAC-1020' and voisine = 'sachet plastique' from app_e08c374bc4_codage_cles('SAC-1020 Sachet plastique 10 mm x 20 mm x 3 m')), 'la référence se lit en tête');
+select pg_temp.verifie((select reference is null from app_e08c374bc4_codage_cles('100x200 Sachet plastique')), 'une cote n''est pas une référence');
+select pg_temp.verifie((select voisine like '%750 w%' and voisine like '%50 g m²%' from app_e08c374bc4_codage_cles('Moteur 750 W, isolant 50 g/m²')), 'puissance et grammage restent');
+set local role authenticated;
+delete from app_e08c374bc4_codage_dossiers;
+insert into app_e08c374bc4_codage_dossiers (reference) values ('ANCIEN'), ('NEUF');
+insert into app_e08c374bc4_codage_lignes (dossier_id, numero_ligne, designation, hs_code)
+select id, n, t, c from app_e08c374bc4_codage_dossiers, (values
+  (1, 'AB-12345 Réactif de laboratoire', '3822.19.00.00'), (2, 'Sachet plastique 10x20 cm', '8421.19.00.00'), (3, 'Pièce jamais confirmée', '3822.19.00.00'),
+  (4, 'Vanne en laiton', '3822.19.00.00'), (5, 'Vanne en laiton', '8421.19.00.00')) v(n, t, c) where reference = 'ANCIEN';
+update app_e08c374bc4_codage_lignes set hs_code_valide_par_humain = true where numero_ligne <> 3;
+insert into app_e08c374bc4_codage_lignes (dossier_id, numero_ligne, designation)
+select id, n, t from app_e08c374bc4_codage_dossiers, (values
+  (1, 'AB-12345  Réactif de laboratoire'), (2, 'AB-12345 Réactif, flacon 1 l'), (3, 'Sachet plastique 30x40 cm'), (4, 'Pièce jamais confirmée'),
+  (5, 'Boîte en carton 10 cm'), (6, 'Boîte en carton 20 cm'), (7, 'Vanne en laiton')) v(n, t) where reference = 'NEUF';
+create temp table m as select app_e08c374bc4_codage_reprendre(id) j, id from app_e08c374bc4_codage_dossiers where reference = 'NEUF';
+create temp view neuf as select l.* from app_e08c374bc4_codage_lignes l join m on m.id = l.dossier_id;
+select pg_temp.verifie((select (j->>'repris')::int = 3 and jsonb_array_length(j->'a_classer') = 3 from m), 'trois repris sans IA ; les deux boîtes n''en demandent qu''une');
+select pg_temp.verifie((select string_agg(coalesce(hs_code, '-') || ':' || coalesce(confiance, '-'), ' ' order by numero_ligne) =
+  '3822.19.00.00:haute 3822.19.00.00:moyenne 8421.19.00.00:moyenne -:- -:- -:- -:-' from neuf), 'identique : haute ; même référence ou autre taille : à vérifier ; non confirmé ou contradictoire : rien');
+select pg_temp.verifie((select not bool_or(hs_code_valide_par_humain) from neuf), 'une reprise n''est jamais confirmée d''office');
+update app_e08c374bc4_codage_lignes set hs_code = '3822.90.00.00' where numero_ligne = 5 and dossier_id = (select id from m);
+select app_e08c374bc4_codage_reprendre(id) from m;
+select pg_temp.verifie((select hs_code = '3822.90.00.00' and confiance = 'moyenne' from neuf where numero_ligne = 6), 'l''article semblable suit son premier');
+set local request.jwt.sub = '00000000-0000-0000-0000-00000000000b';
+insert into app_e08c374bc4_codage_dossiers (reference) values ('AUTRE');
+insert into app_e08c374bc4_codage_lignes (dossier_id, numero_ligne, designation) select id, 1, 'AB-12345 Réactif de laboratoire' from app_e08c374bc4_codage_dossiers;
+select pg_temp.verifie((select (app_e08c374bc4_codage_reprendre(id)->>'repris')::int = 0 from app_e08c374bc4_codage_dossiers), 'la mémoire d''un compte ne sert qu''à lui');
+select pg_temp.refuse('select app_e08c374bc4_codage_reprendre(id) from m', 'reprendre dans le dossier d''un autre');
 rollback;

@@ -15,15 +15,18 @@ Les consignes de lecture (`CONSIGNE_EXTRACTION`) et de classement (`CONSIGNE_CLA
 2. **Lire les pièces** fournies dans la conversation, page par page, en images. Recouper le total des lignes avec le pied de facture.
    - Dossier sans lignes : préparer l'inscription avec la fonction SQL `app_e08c374bc4_codage_inscrire`. Elle EFFACE les lignes existantes : ne jamais l'appeler sur un dossier qui en a.
    - Dossier déjà rempli (packing list arrivée après) : mettre à jour les seuls poids, ligne par ligne.
-3. **Lister les articles sans code**, puis lire pour les positions en jeu les lignes de `app_e08c374bc4_tec_dd_reference`, les notes de `app_e08c374bc4_sh_notes_legales` et, pour les sections IX à XXI, `app_e08c374bc4_sh_pdf_texte`.
+   - RFCV fourni : inscrire son résumé dans `rfcv_lignes` et la ligne de chaque article dans `ligne_rfcv`. Rattachement incertain : laisser vide et le dire.
+3. **Lister les articles sans code.** Regarder d'abord si un article identique ou semblable porte déjà un code confirmé dans un autre dossier du même compte : le reprendre, en le signalant à vérifier. Pour le reste, lire pour les positions en jeu les lignes de `app_e08c374bc4_tec_dd_reference`, les notes de `app_e08c374bc4_sh_notes_legales` et, pour les sections IX à XXI, `app_e08c374bc4_sh_pdf_texte`.
 4. **Classer par groupes** d'articles de même nature, puis lancer `preparer.py`, qui contrôle le tout et écrit `ecrire.sql`. Tout passe ou rien : relire ensuite les lignes dans la base.
 5. **Vérifier avant d'écrire** : chaque code doit exister dans la base. Montrer au déclarant les codes, les doutes et les articles sans code.
 6. **Demander l'accord**, écrire, puis relire la base et dire ce qui a été écrit. C'est la base de production.
-7. Dire ce qui manque pour calculer les droits : poids brut par article, fret, assurance, taux de change.
+7. Dire ce qui manque pour calculer les droits : poids brut (par article ou par ligne), fret, assurance, taux de change.
 
 ## Règles
 
 - Un poids, un fret ou une assurance absents des pièces restent vides. Ne jamais les répartir ni les estimer.
+- **La ligne du RFCV commande.** Deux lignes du RFCV ne se réunissent jamais, même sous un seul code. Dans une ligne, même code et même origine se regroupent ; sinon la ligne s'éclate (1.1, 1.2…) et chaque sous-ligne se calcule avec ses propres valeurs. La base le fait seule (`codage_grouper`) : ne rien regrouper à la main dans les articles.
+- Le code écrit au RFCV est un indice, pas une preuve.
 - Un code absent de la base ne s'écrit pas : laisser vide et nommer la position à consulter.
 - Le taux vient de la base, jamais de Claude.
 - Ne jamais cocher la confirmation (`hs_code_valide_par_humain`) : elle appartient au déclarant, dans l'application.
