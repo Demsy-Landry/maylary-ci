@@ -305,4 +305,60 @@ select pg_temp.verifie((select string_agg((l->>'position') || '=' || (t->>'taux'
   = '8708.10.00.00=0.18/true 1901.10.00.00=0.09/true 3822.19.00.00=0/true 0101.29.00.00=0/true', 'TVA au taux du code');
 select pg_temp.verifie((select count(*) = 0 from app_e08c374bc4_tec_dd_reference where taux_tva is null), 'tous les codes ont leur TVA');
 select pg_temp.verifie((app_e08c374bc4_tec_verifier('1901.10.00.00')->>'taux_tva_pourcent')::numeric = 9, 'la vérification d''un code rend sa TVA');
+-- ---------------------------------------------------------------------------
+-- Les taxes spéciales. Montants attendus posés à la main, sur 1 000 000 de CAF.
+-- ---------------------------------------------------------------------------
+create function pg_temp.taxes(ligne jsonb, regime text default '4000') returns text language sql as $$
+  select string_agg((t->>'code') || '=' || (t->>'montant_fcfa'), ' ' order by n)
+  from jsonb_array_elements(app_e08c374bc4_liquider_declaration_noyau(jsonb_build_array('{"fob":1000000,"poids_brut":1}'::jsonb || ligne), 0, 0, 1, regime)#>'{lignes,0,taxes}')
+       with ordinality z(t, n) where t->>'code' not in ('RST', 'PCS', 'PUA', 'PCC') $$;
+-- (1 000 000 + 200 000 + 10 000) × 1,25 × 40 % = 605 000 ; TVA (1 210 000 + 605 000) × 18 %.
+select pg_temp.verifie(pg_temp.taxes('{"position":"2204.21.00.00"}') = 'DD=200000 TSB=605000 TVA=326700', 'vin : TSB 40 % sur la base majorée de 25 %, et TVA par-dessus');
+select pg_temp.verifie(pg_temp.taxes('{"position":"2204.21.00.00","taux_speciaux":{"TSB":35}}') = 'DD=200000 TSB=529375 TVA=313088', 'vin ordinaire : 35 % retenu par le déclarant');
+select pg_temp.verifie(pg_temp.taxes('{"position":"3304.99.00.00"}') = 'DD=200000 TCB=226875 TVA=258638', 'cosmétique : TCB 15 % sur la base majorée');
+select pg_temp.verifie(pg_temp.taxes('{"position":"2402.20.00.00"}') = 'DD=200000 TAB=689700 TSS=72600 TFS=84700 TVA=370260', 'tabac : trois taxes sur la même base, sans majoration');
+select pg_temp.verifie(pg_temp.taxes('{"position":"8543.90.00.00","taux_speciaux":{"TAB":0,"TSS":0,"TFS":0}}') !~ 'TAB|TSS|TFS', 'pièce électrique : les taxes sur le tabac s''écartent');
+select pg_temp.verifie(pg_temp.taxes('{"position":"8504.33.00.00"}') ~ 'TAI=150000 ', 'transformateur : TAI 15 % du CAF');
+select pg_temp.verifie(pg_temp.taxes('{"position":"6802.21.00.00"}') ~ 'DD=200000 TSM=121000 ', 'marbre : 10 % sans majoration');
+-- 40 kg nets : 40 × 1 000 ; 350 000 de DD ; TVA 0 ou 9 % selon le code.
+select pg_temp.verifie(pg_temp.taxes('{"position":"0207.12.00.00","poids_net":40}') ~ 'DD=350000 PSV=40000 ', 'volaille : 1 000 F par kilo net');
+select pg_temp.verifie(pg_temp.taxes('{"position":"3923.21.00.00","poids_net":100}') ~ ' TMP=5000 ' and pg_temp.taxes('{"position":"7010.90.11.00","poids_net":100}') ~ ' TMP=500 '
+  and pg_temp.taxes('{"position":"4819.10.00.00","poids_net":100}') !~ 'TMP', 'emballages : 50 F plastique, 5 F verre, carton ondulé exclu');
+select pg_temp.verifie(pg_temp.taxes('{"position":"2204.21.00.00"}', '7000') !~ 'TSB', 'rien en entrepôt');
+select pg_temp.verifie((select l->'a_calculer' @> '[{"code":"TCI"}]' and l::text !~ '"code": "TCI", "montant' from (select app_e08c374bc4_liquider_declaration_noyau('[{"fob":1000000,"poids_brut":1,"position":"1511.90.91.00"}]', 0, 0, 1, '4000')#>'{lignes,0}' l) x), 'TCI : annoncée, pas calculée');
+select pg_temp.verifie((select l#>>'{lignes,0,a_calculer,0,motif}' = 'Poids net manquant.' and (l->>'total_a_payer_fcfa')::numeric = (select sum(value::numeric) from jsonb_each_text(l->'totaux_taxes'))
+  from (select app_e08c374bc4_liquider_declaration_noyau('[{"fob":1000000,"poids_brut":1,"position":"3923.21.00.00"},{"fob":1000000,"poids_brut":1,"position":"2204.21.00.00"}]', 0, 0, 2, '4000') l) x), 'poids net absent : signalé ; le total est la somme des taxes');
+-- La liquidation d'exemple du guide SYDAM World Plus : l'arithmétique de la TVA.
+select pg_temp.verifie(34533453 + 3453346 + 345335 + 532478939 + 184734575 = 755545648, 'base de TVA du guide : CAF + DD + RST + taxes spéciales');
+select pg_temp.verifie((select count(*) = 0 from app_e08c374bc4_tec_dd_reference t, jsonb_object_keys(t.taxes_speciales) k where not exists (select 1 from app_e08c374bc4_taxes_speciales s where s.code = k)), 'chaque taxe du tarif est décrite');
+
+-- Dans un dossier
+set local role authenticated;
+set local request.jwt.sub = '00000000-0000-0000-0000-00000000000a';
+insert into app_e08c374bc4_codage_dossiers (reference, fret_total, assurance_total, poids_brut_total, devise) values ('SPECIALES', 0, 0, 200, 'XOF');
+create temp table s as select id from app_e08c374bc4_codage_dossiers where reference = 'SPECIALES';
+insert into app_e08c374bc4_codage_lignes (dossier_id, numero_ligne, designation, valeur_fob, poids_brut, hs_code)
+select id, n, t, 500000, 50, c from s, (values (1, 'Vin rouge', '2204.21.00.00'), (2, 'Vin blanc', '2204.21.00.00'), (3, 'Sachets', '3923.21.00.00'), (4, 'Réactif', '3822.19.00.00')) v(n, t, c);
+select pg_temp.verifie((select taxes_tec = '{"TSB":40}' from app_e08c374bc4_codage_lignes where designation = 'Vin rouge'), 'le tarif de la ligne se lit dans la base');
+select pg_temp.refuse('update app_e08c374bc4_codage_lignes set taxes_tec = ''{}'' where designation = ''Vin rouge''', 'écrire le tarif d''une taxe spéciale');
+select pg_temp.refuse('update app_e08c374bc4_codage_lignes set taux_speciaux = ''{"TAB":0}'' where designation = ''Vin rouge''', 'retenir un taux pour une taxe étrangère au code');
+select pg_temp.refuse('update app_e08c374bc4_codage_lignes set taux_speciaux = ''{"TSB":-1}'' where designation = ''Vin rouge''', 'taux négatif');
+select pg_temp.refuse('select app_e08c374bc4_codage_liquider(id) from s', 'taxe au kilo sans poids net');
+update app_e08c374bc4_codage_lignes set poids_net = 40 where designation = 'Sachets';
+create temp view liq as select app_e08c374bc4_codage_liquider(id) j from s;
+select pg_temp.verifie((select j#>>'{totaux_taxes,TSB}' = '605000' and j#>>'{totaux_taxes,TMP}' = '2000' and j#>>'{totaux_taxes,RPI}' = '100000' from liq), 'dossier : TSB et TMP dans les totaux');
+select pg_temp.verifie((select sum(l.total_ligne) = (select (d.total_general - (d.liquidation#>>'{totaux_taxes,RPI}')::numeric - (d.liquidation#>>'{totaux_taxes,TS}')::numeric) from app_e08c374bc4_codage_dossiers d join s using (id))
+  and bool_or(l.speciales = '{"TSB":605000}') from app_e08c374bc4_codage_liquidations l join s on s.id = l.dossier_id), 'dossier : les lignes retombent sur le total');
+update app_e08c374bc4_codage_lignes set taux_speciaux = '{"TSB":35}' where designation = 'Vin rouge';
+select pg_temp.verifie((select liquidation is null from app_e08c374bc4_codage_dossiers join s using (id)), 'changer un taux retenu annule la liquidation');
+select pg_temp.verifie((select j#>>'{totaux_taxes,TSB}' = '605000' from liq), 'un seul article sur deux : le tarif s''applique');
+update app_e08c374bc4_codage_lignes set taux_speciaux = '{"TSB":35}' where designation = 'Vin blanc';
+select pg_temp.verifie((select j#>>'{totaux_taxes,TSB}' = '529375' from liq), 'toute la ligne d''accord : 35 % s''applique');
+update app_e08c374bc4_codage_dossiers set rpi_exemption = 'Échantillons commerciaux' where id = (select id from s);
+select pg_temp.verifie((select j#>>'{totaux_taxes,RPI}' = '0' and (j->>'total_a_payer_fcfa')::numeric = (select sum(value::numeric) from jsonb_each_text(j->'totaux_taxes')) from liq), 'exemption : RPI à 0, total recalculé');
+update app_e08c374bc4_codage_dossiers set rpi_exemption = null, regime = '4070' where id = (select id from s);
+select pg_temp.verifie((select j#>>'{totaux_taxes,RPI}' = '0' and j#>>'{totaux_taxes,TS}' = '20000' from liq), 'sortie d''entrepôt : la RPI a été payée à l''entrée');
+update app_e08c374bc4_codage_lignes set hs_code = '3923.21.00.00' where designation = 'Vin blanc';
+select pg_temp.verifie((select taux_speciaux = '{}' and taxes_tec = '{"TMP":50}' from app_e08c374bc4_codage_lignes where designation = 'Vin blanc'), 'le code change : le taux retenu tombe');
+reset role;
 rollback;

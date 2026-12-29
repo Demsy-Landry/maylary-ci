@@ -5,11 +5,13 @@
  * (`codage_liquider`), qui les tient du TEC. Source des règles :
  * docs/reference/BRIEF_ETAT_DE_CODAGE.md.
  */
+import { AU_KILO } from '@/lib/declaration';
 import { supabase, type Liquidation } from '@/lib/supabase';
 
 export const CODAGE_DOSSIERS = 'app_e08c374bc4_codage_dossiers';
 export const CODAGE_LIGNES = 'app_e08c374bc4_codage_lignes';
 export const CODAGE_DOCUMENTS = 'app_e08c374bc4_codage_documents';
+export const TAXES_SPECIALES = 'app_e08c374bc4_taxes_speciales';
 export const CODAGE_BUCKET = 'app_e08c374bc4_codage_documents';
 
 export const MENTION_CODAGE =
@@ -150,6 +152,25 @@ export interface LiquidationCodage extends Liquidation {
   };
 }
 
+/** Ce que la base sait d'une taxe propre à certains codes. */
+export interface TaxeSpeciale {
+  code: string;
+  libelle: string;
+  /** Pourcentage, francs par kilo net, ou à calculer à la main. */
+  mode: 'valeur' | 'poids_net' | 'manuel';
+  note: string | null;
+}
+
+/** Les cas où la RPI n'est pas due (circulaires n° 1622, 1623 et 1719). */
+export const EXEMPTIONS_RPI = [
+  'Or, pierres précieuses, objets d’art', 'Métaux de récupération', 'Matériel des forces armées et de l’ordre', 'Animaux vivants',
+  'Poissons, légumes ou fruits, frais ou réfrigérés', 'Plantes et produits de la floriculture',
+  'Journaux, timbres, billets de banque, passeports', 'Effets personnels et domestiques usagés', 'Cadeaux personnels', 'Colis postaux',
+  'Produits pétroliers', 'Échantillons commerciaux', 'Dons à l’État ou à une œuvre reconnue', 'Missions diplomatiques et organismes internationaux',
+  'Importation privée isolée de moins de 3 000 000 F', 'Coopération militaire', 'Recherche et exploitation minière ou pétrolière',
+  'Convention d’État', 'Projet financé par des appuis extérieurs',
+];
+
 /** Une ligne telle que le RFCV l'écrit. */
 export interface LigneRfcv {
   numero: number;
@@ -181,6 +202,8 @@ export interface DossierCodage {
   assurance_locale: number | null;
   assurance_rfcv: number | null;
   regime: string;
+  /** Le motif qui dispense de RPI ; `null` : elle est due. */
+  rpi_exemption: string | null;
   entete: Record<string, string>;
   alertes: string[];
   rfcv_lignes: LigneRfcv[];
@@ -211,6 +234,10 @@ export interface LigneCodage {
   hs_code: string | null;
   libelle_sh: string | null;
   taux_dd: number | null;
+  /** Les taxes spéciales du code, au taux du tarif. */
+  taxes_tec: Record<string, number>;
+  /** Le taux que le déclarant retient à la place ; 0 l'écarte. */
+  taux_speciaux: Record<string, number>;
   code_en_base: boolean;
   statut_tec: string | null;
   confiance: Confiance | null;
@@ -262,6 +289,8 @@ export interface GroupeCodage {
   hs_code: string | null;
   libelle_sh: string | null;
   taux_dd: number | null;
+  /** Une taxe spéciale par entrée : le tarif, et ce qui s'applique. */
+  speciales: { code: string; tarif: number; retenu: number }[];
   code_en_base: boolean;
   origine: string | null;
   quantite: number | null;
@@ -376,6 +405,12 @@ export function grouper(d: BaseFob, lignes: LigneCodage[]): GroupeCodage[] {
       hs_code: premier.hs_code,
       libelle_sh: premier.libelle_sh,
       taux_dd: premier.taux_dd,
+      // Un taux retenu vaut si tous les articles de la ligne s'accordent, comme en base.
+      speciales: Object.entries(premier.taxes_tec ?? {}).map(([code, tarif]) => {
+        const choisi = premier.taux_speciaux?.[code];
+        const accord = choisi !== undefined && articles.every((a) => a.taux_speciaux?.[code] === choisi);
+        return { code, tarif, retenu: accord ? choisi : tarif };
+      }),
       code_en_base: premier.code_en_base,
       origine: (premier.origine ?? '').trim().toUpperCase() || null,
       quantite: totalOuRien(articles.map((a) => a.quantite)),
@@ -471,12 +506,16 @@ export function manquesAuCalcul(d: DossierCodage, lignes: LigneCodage[]) {
     rfcv: groupes.filter((g) => g.source_fob === 'rfcv' && g.valeur_fob === null && g.fob_facture !== null).map((g) => g.numero),
     rattachements: avecRfcv ? articles((l) => l.ligne_rfcv === null) : [],
     poids: groupes.filter((g) => !g.poids_brut).map((g) => g.numero),
+    // Seuls les régimes 4xxx paient les droits.
+    nets: d.regime.startsWith('4')
+      ? groupes.filter((g) => !g.poids_net && g.speciales.some((t) => AU_KILO.has(t.code) && t.retenu > 0)).map((g) => g.numero)
+      : [],
   };
 }
 
 /** Ordre de la fiche — le même que celui de la liquidation en base. */
 export const COLONNES_LIGNES =
-  'id, dossier_id, numero_ligne, designation, quantite, valeur_fob, poids_brut, poids_net, origine, ligne_rfcv, fob_rfcv, hs_code, libelle_sh, taux_dd, code_en_base, statut_tec, confiance, justification, justification_detaillee, proposition_ia, hs_code_valide_par_humain';
+  'id, dossier_id, numero_ligne, designation, quantite, valeur_fob, poids_brut, poids_net, origine, ligne_rfcv, fob_rfcv, hs_code, libelle_sh, taux_dd, taxes_tec, taux_speciaux, code_en_base, statut_tec, confiance, justification, justification_detaillee, proposition_ia, hs_code_valide_par_humain';
 
 /** Le code retenu n'est plus celui que le modèle avait justifié. */
 export const codeCorrige = (l: LigneCodage) =>

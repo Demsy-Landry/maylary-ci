@@ -9,7 +9,7 @@ import {
   chiffre,
   nombreEnLettres,
 } from '@/lib/facture-pdf';
-import { tauxTva } from '@/lib/declaration';
+import { tauxTva, taxesHorsTotal, taxesSpeciales } from '@/lib/declaration';
 import type { Liquidation, LigneLiquidee } from '@/lib/supabase';
 
 /*
@@ -332,7 +332,8 @@ export function construireBulletinPdf(
     doc.text(
       `Fret ${chiffre(l.fret_fcfa)} · Assur. ${chiffre(l.assurance_fcfa)} · ` +
         `${(l.part_fret * 100).toFixed(1)} % du poids · ${(l.part_valeur * 100).toFixed(1)} % de la valeur · ` +
-        `TVA à ${tauxTva(l)} % sur ${chiffre(l.base_tva_fcfa)}`,
+        `TVA à ${tauxTva(l)} % sur ${chiffre(l.base_tva_fcfa)}` +
+        (taxesSpeciales(l) ? ` · ${taxesSpeciales(l).replace(/[\u202f\u00a0]/g, ' ')}` : ''),
       DEPARTS[2] + 2,
       y + 7.7,
     );
@@ -437,6 +438,8 @@ export function construireBulletinPdf(
       [190, 40, 40],
     ]);
   }
+  const reste = taxesHorsTotal(liquidation.lignes);
+  if (reste.length) mentionsRegime.push([`Non compris dans ce total : ${reste.join(' ')}`, [190, 40, 40]]);
   for (const [texte, couleur] of mentionsRegime) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7);

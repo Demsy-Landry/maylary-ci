@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { ENCRE, GRIS, GRIS_CLAIR, chiffre } from '@/lib/facture-pdf';
-import { tauxTva, taxesOrdonnees, type LigneDeclaration, type ValeursDeclaration } from '@/lib/declaration';
+import { tauxTva, taxesHorsTotal, taxesOrdonnees, type LigneDeclaration, type ValeursDeclaration } from '@/lib/declaration';
 import { construireDeclarationPdf } from '@/lib/declaration-pdf';
 import { MENTION_CODAGE, codeCorrige, designationGroupe, estProvisoire, grouper, type DocumentImprimable, type DossierCodage, type GroupeCodage, type LigneCodage, type LiquidationCodage } from '@/lib/codage';
 import { decimal, dessinerArticles, dessinerDeclaration, net } from '@/lib/codage-formulaire';
@@ -250,7 +250,10 @@ function dessinerAnnexe(doc: jsPDF, d: DossierCodage, lignes: LigneCodage[], gro
     ['Assurance', `${chiffre(g.assurance_total_fcfa)} XOF`],
     ['CAF TOTAL', `${chiffre(g.caf_total_fcfa)} XOF`],
   ]);
-  rangee(taxesOrdonnees(liq.totaux_taxes).map(([code, m]): [string, string] => [code, chiffre(m)]));
+  const totaux = taxesOrdonnees(liq.totaux_taxes).map(([code, m]): [string, string] => [code, chiffre(m)]);
+  // Au-delà de huit taxes, un montant ne tient plus dans sa case.
+  const parRang = totaux.length > 8 ? Math.ceil(totaux.length / 2) : totaux.length;
+  for (let i = 0; i < totaux.length; i += parRang) rangee(totaux.slice(i, i + parRang));
   place(15);
   doc.setDrawColor(...ENCRE);
   doc.setLineWidth(0.8);
@@ -260,21 +263,33 @@ function dessinerAnnexe(doc: jsPDF, d: DossierCodage, lignes: LigneCodage[], gro
   ecrire(15, true);
   doc.text(`${chiffre(liq.total_a_payer_fcfa)} XOF`, LARGEUR - MARGE - 3, y + 8.2, { align: 'right' });
   y += 15;
+  const reste = taxesHorsTotal(liq.lignes);
+  if (reste.length) {
+    ecrire(7.5, true, [190, 40, 40]);
+    for (const t of doc.splitTextToSize(net(`À calculer à la main, non compris dans ce total : ${reste.join(' ')}`), UTILE) as string[]) {
+      place(3.6);
+      doc.text(t, MARGE, y + 2.6);
+      y += 3.6;
+    }
+    y += 2;
+  }
 
   // ---------- Liquidation par article ----------
   titre('Liquidation par ligne (XOF)', 14);
-  const codes = ['DD', 'RST', 'PCS', 'PUA', 'PCC', 'TVA'];
+  const speciales = liq.lignes.some((l) => l.taxes.some((t) => t.speciale));
+  const codes = ['DD', 'RST', 'PCS', 'PUA', 'PCC', ...(speciales ? ['Spéciales'] : []), 'TVA'];
   tableau(
     [
       { titre: 'N°', largeur: 10 },
-      { titre: 'CAF', largeur: 26, droite: true },
-      { titre: 'Taux DD', largeur: 15, droite: true },
-      { titre: 'Taux TVA', largeur: 16, droite: true },
-      ...codes.map((code) => ({ titre: code, largeur: code === 'DD' || code === 'TVA' ? 22 : 13, droite: true })),
-      { titre: 'Total ligne', largeur: 23, droite: true },
+      { titre: 'CAF', largeur: speciales ? 22 : 26, droite: true },
+      { titre: 'Taux DD', largeur: speciales ? 13 : 15, droite: true },
+      { titre: 'Taux TVA', largeur: speciales ? 14 : 16, droite: true },
+      ...codes.map((code) => ({ titre: code, largeur: code === 'DD' || code === 'TVA' ? (speciales ? 19 : 22) : code === 'Spéciales' ? 19 : speciales ? 12 : 13, droite: true })),
+      { titre: 'Total ligne', largeur: speciales ? 22 : 23, droite: true },
     ],
     liq.lignes.map((l, i) => {
-      const m = Object.fromEntries(l.taxes.map((t) => [t.code, t.montant_fcfa]));
+      const m: Record<string, number> = Object.fromEntries(l.taxes.map((t) => [t.code, t.montant_fcfa]));
+      m['Spéciales'] = l.taxes.reduce((s, t) => s + (t.speciale ? t.montant_fcfa : 0), 0);
       return [
         l.numero ?? String(i + 1),
         chiffre(l.caf_fcfa),

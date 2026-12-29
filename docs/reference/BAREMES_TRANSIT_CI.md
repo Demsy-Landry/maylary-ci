@@ -137,3 +137,36 @@ le moteur**, sauf la RPI et la TVA de chaque code.
 | PCS | 0,8 % sur les marchandises des pays tiers à l'UEMOA | Circulaire n° 1960 du 02/10/2018 |
 | Fret aérien | Compté en entier : l'abattement de 20 % est supprimé | Note d'information n° 290 du 26/09/2014 |
 | Assurance | Obligatoire ; absence de certificat : amende de 20 % de la valeur | Circulaire n° 848 du 13/05/1997 |
+
+## Taxes spéciales (relevé du 30/12/2026)
+
+E = CAF + DD + RST. Toutes entrent dans la base de la TVA. Taux par code :
+`TEC_taxes_nationales_2026-03-27.tsv`.
+
+| Taxe | Formule | Source |
+|---|---|---|
+| TSB boissons | E × 1,25 × 14, 17, 25, 35, 40 ou 45 % | circ. 1665 (29/01/2014), 1926 (16/05/2018) |
+| TCB cosmétiques | E × 1,25 × 10 ou 15 % | circ. 2130 (21/01/2021), 2180 (02/02/2022) |
+| TSM marbres | E × 10 % | circ. 1996 (04/02/2019) |
+| TAB, TSS, TFS tabacs | E × 57 %, 6 %, 7 % | circ. 2343 (31/01/2025), 2389 (29/01/2026) |
+| TAI ajustement | CAF × 10 ou 15 % | circ. 2205 (23/05/2022) |
+| TMP emballages | poids net × 50 F (plastique) ou 5 F (verre, métal, carton) | circ. 2389 (29/01/2026) |
+| PSV viandes | poids net × 20 à 1 000 F | circ. 2108 (29/07/2020), TEC |
+| TPQ sucre | poids net × 100 F | circ. 2164 (23/09/2021), TEC |
+| PSS jute, sacs | poids net × 100, 350 ou 400 F | TEC |
+| TCI conjoncturelle | à la main : 10 % sur le prix de déclenchement, si le CAF est en dessous | circ. 1598 (28/03/2013) |
+| TUB, TUF, TUE carburants | à la main, au volume | guide SYDAM World Plus, p. 20 |
+
+Points à confirmer par un déclarant :
+- la majoration de 25 % est écrite pour les boissons **alcoolisées** ; elle est appliquée à toute la TSB ;
+- la circulaire 2343 donne TSS 7 % et TFS 6 %, le tarif l'inverse (même total) : le tarif est suivi ;
+- le tarif porte encore la TMP à 50 F pour le verre, le métal et le carton : la circulaire 2389 est suivie ;
+- l'entrée de PSV, TPQ, PSS et TMP dans la base de la TVA vient de l'exemple du guide, pas d'un texte propre à ces taxes ;
+- le plancher des cigarettes (25 000 F les 1 000) et les véhicules de 13 CV et plus (10 %) ne sont pas calculés.
+
+RPI non due (circ. 1623 du 12/07/2013) : mise à la consommation en suite d'un régime suspensif et mutations
+entre régimes suspensifs (codes finissant par 50, 51, 52, 70), plus les marchandises et importateurs exemptés,
+que le déclarant indique. Le transit et le dépôt restent soumis : ils n'ont pas payé de RPI.
+
+Fret : le guide SYDAM World Plus (juin 2025) fait saisir FOB, fret et assurance **par article** ; aucun texte
+trouvé n'impose de méthode de répartition.

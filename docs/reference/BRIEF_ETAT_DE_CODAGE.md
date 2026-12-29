@@ -91,7 +91,8 @@ La conversion s'applique au **FOB et au fret**. L'assurance est saisie et conser
 | PCS | CAF × 0,8 % | Fixe |
 | PUA | CAF × 0,2 % | Fixe |
 | PCC | CAF × 0,5 % | Fixe |
-| TVA | (CAF + DD + RST) × taux | **18, 9 ou 0 % selon le code** (`tec_dd_reference.taux_tva`, TEC SYDAM World du 27/03/2026) — PCS, PUA et PCC **exclus** de la base TVA |
+| Taxes spéciales | selon la taxe, voir `BAREMES_TRANSIT_CI.md` | `tec_dd_reference.taxes_speciales` et `taxes_speciales` |
+| TVA | (CAF + DD + RST + taxes spéciales) × taux | **18, 9 ou 0 % selon le code** (`tec_dd_reference.taux_tva`, TEC SYDAM World du 27/03/2026) — PCS, PUA et PCC **exclus** de la base TVA |
 
 ### 4.5 Taxes au niveau du dossier (une seule fois, pas par ligne)
 
@@ -106,7 +107,7 @@ TS  = 20 000 XOF forfaitaire par déclaration
 ### 4.6 Total général
 
 ```
-Total = Σ(DD_i + RST_i + PCS_i + PUA_i + PCC_i + TVA_i) + RPI + TS
+Total = Σ(DD_i + RST_i + PCS_i + PUA_i + PCC_i + spéciales_i + TVA_i) + RPI + TS
 ```
 
 ---

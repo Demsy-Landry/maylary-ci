@@ -162,7 +162,22 @@ export function tauxTva(ligne: { taxes: { code: string; taux: number }[] }): num
   return Math.round((ligne.taxes.find((t) => t.code === 'TVA')?.taux ?? 0) * 100);
 }
 
-const ORDRE_TAXES = ['DD', 'RST', 'PCS', 'PUA', 'PCC', 'TVA', 'RPI', 'TS'];
+/** Les taxes assises sur le poids net : `mode = 'poids_net'` en base. */
+export const AU_KILO: ReadonlySet<string> = new Set(['TMP', 'PSV', 'TPQ', 'PSS']);
+
+type LigneTaxee = { numero: string | null; taxes: { code: string; montant_fcfa: number; speciale?: boolean }[]; a_calculer?: { code: string; libelle: string; motif: string }[] };
+
+/** « TSB 605 000 · TMP 2 000 », ou rien. */
+export const taxesSpeciales = (l: LigneTaxee) =>
+  l.taxes.filter((t) => t.speciale).map((t) => `${t.code} ${Math.round(t.montant_fcfa).toLocaleString('fr-FR')}`).join(' · ');
+
+/** Les taxes dues d'après le tarif, que le total ne contient pas. */
+export const taxesHorsTotal = (lignes: LigneTaxee[]) =>
+  lignes.flatMap((l, i) => (l.a_calculer ?? []).map((t) => `Ligne ${l.numero ?? i + 1} : ${t.code}, ${t.libelle.toLowerCase()}. ${t.motif}`));
+
+const ORDRE_TAXES = [
+  'DD', 'RST', 'PCS', 'PUA', 'PCC', 'TAI', 'TSB', 'TCB', 'TSM', 'TAB', 'TSS', 'TFS', 'TMP', 'PSV', 'TPQ', 'PSS', 'TVA', 'RPI', 'TS',
+];
 
 export function taxesOrdonnees(totaux: Record<string, number>): [string, number][] {
   const rang = (code: string) => {

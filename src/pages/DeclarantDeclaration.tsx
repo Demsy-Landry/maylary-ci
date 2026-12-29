@@ -266,6 +266,7 @@ export default function DeclarantDeclaration() {
         taux_dd: null,
         fob: nombre(l.fob) * taux,
         poids_brut: nombre(l.poids_brut),
+        poids_net: nombre(l.poids_net) || null,
       })),
       p_fret_total: nombre(valeurs.fret) * taux,
       // L'ASSURANCE NE SE CONVERTIT PAS : ELLE EST DÉJÀ EN FRANCS CFA.

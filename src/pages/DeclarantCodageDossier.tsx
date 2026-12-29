@@ -20,12 +20,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/hooks/useAuth';
 import { libellesPourDocument, useReferentiels } from '@/hooks/useReferentiels';
 import { useReferencement } from '@/hooks/useReferencement';
-import { tauxTva, taxesOrdonnees } from '@/lib/declaration';
+import { tauxTva, taxesHorsTotal, taxesOrdonnees, taxesSpeciales } from '@/lib/declaration';
 import { TEC_TABLE, supabase, type PositionTec } from '@/lib/supabase';
 import {
-  CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, DOCUMENTS_IMPRIMABLES, MENTION_CODAGE,
+  CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, DOCUMENTS_IMPRIMABLES, EXEMPTIONS_RPI, MENTION_CODAGE, TAXES_SPECIALES,
   PanneCodage, REPERAGE_MAX, RUBRIQUES_FORMULAIRE, appelerCodage, codeCorrige, designationGroupe, ecartsRfcv, estExw, estProvisoire, formerLots, grouper, lireNombre, manquesAuCalcul, repartirPoids, urgence, valeursRfcv,
-  type DocumentCodage, type DocumentImprimable, type DossierCodage, type GroupeCodage, type LigneCodage, type Repere,
+  type DocumentCodage, type DocumentImprimable, type DossierCodage, type GroupeCodage, type LigneCodage, type Repere, type TaxeSpeciale,
 } from '@/lib/codage';
 
 const fcfa = (n: number) => Math.round(n).toLocaleString('fr-FR');
@@ -200,6 +200,10 @@ export default function DeclarantCodageDossier() {
   const rfcvLu = useRef<DossierCodage['rfcv_lignes']>([]);
   const poidsLus = useRef<DossierCodage['poids_lignes']>({});
   const fileCases = useRef<Promise<unknown>>(Promise.resolve());
+  const [taxes, setTaxes] = useState<TaxeSpeciale[]>([]);
+  useEffect(() => {
+    void supabase.from(TAXES_SPECIALES).select('code, libelle, mode, note').then(({ data }) => setTaxes((data ?? []) as TaxeSpeciale[]));
+  }, []);
   const moi = user?.id;
 
   const charger = useCallback(async () => {
@@ -249,12 +253,12 @@ export default function DeclarantCodageDossier() {
    */
   const groupes = useMemo(() => (d ? grouper(d, lignes) : []), [d, lignes]);
   const manques = useMemo(() => (d ? manquesAuCalcul(d, lignes) : null), [d, lignes]);
-  const complet = !!manques && lignes.length > 0 && !manques.champs.length && !manques.codes.length && !manques.valeurs.length && !manques.rfcv.length && !manques.poids.length && !manques.rattachements.length;
+  const complet = !!manques && lignes.length > 0 && !manques.champs.length && !manques.codes.length && !manques.valeurs.length && !manques.rfcv.length && !manques.poids.length && !manques.nets.length && !manques.rattachements.length;
   const donnees = useMemo(
     () => JSON.stringify([
       d?.devise, d?.taux_change, d?.fret_total, d?.assurance_total, d?.regime, d?.poids_brut_total, d?.poids_lignes, d?.rfcv_lignes,
       d?.frais_fob, d?.entete?.nature_contrat,
-      lignes.map((l) => [l.id, l.numero_ligne, l.hs_code, l.valeur_fob, l.poids_brut, l.origine, l.ligne_rfcv]),
+      d?.rpi_exemption, lignes.map((l) => [l.id, l.numero_ligne, l.hs_code, l.valeur_fob, l.poids_brut, l.poids_net, l.origine, l.ligne_rfcv, l.taxes_tec, l.taux_speciaux]),
     ]),
     [d, lignes],
   );
@@ -314,7 +318,7 @@ export default function DeclarantCodageDossier() {
     const apres = data as unknown as LigneCodage;
     setLignes((l) => l.map((x) => (x.id === ligne.id ? apres : x)));
     // La base annule la liquidation quand une donnée qui y entre change.
-    if (['hs_code', 'valeur_fob', 'poids_brut', 'origine', 'ligne_rfcv'].some((c) => c in champs)) {
+    if (['hs_code', 'valeur_fob', 'poids_brut', 'poids_net', 'origine', 'ligne_rfcv', 'taux_speciaux'].some((c) => c in champs)) {
       setD((x) => x && { ...x, liquidation: null, caf_total: null, total_general: null });
     }
     return true;
@@ -328,6 +332,15 @@ export default function DeclarantCodageDossier() {
     });
     fileCases.current = suite.catch(() => false);
     return suite;
+  };
+
+  /** Le taux d'une taxe spéciale, pour toute la ligne. Vidé : celui du tarif revient. */
+  const enregistrerSpeciale = async (g: GroupeCodage, code: string, v: number | null) => {
+    for (const l of g.articles) {
+      const { [code]: _, ...autres } = l.taux_speciaux ?? {};
+      if (!(await enregistrerLigne(l, { taux_speciaux: v === null ? autres : { ...autres, [code]: v } }))) return false;
+    }
+    return true;
   };
 
   /** Seulement à la demande : les pièces ne donnent que le poids total. */
@@ -681,6 +694,8 @@ export default function DeclarantCodageDossier() {
   const aConfirmer = lignes.filter((l) => !l.hs_code_valide_par_humain).length;
   const sansCode = lignes.filter((l) => !l.code_en_base);
   const liq = d.liquidation;
+  const avecSpeciales = !!liq?.lignes.some((l) => taxesSpeciales(l));
+  const horsTotal = liq ? taxesHorsTotal(liq.lignes) : [];
   const sources = docs.filter((x) => x.type_document !== 'fiche');
   const fige = lecture || !!occupe;
   const aImprimer = new Set(DOCUMENTS_IMPRIMABLES.map((x) => x.code).filter((c) => choix.has(c) && (c === 'etat' || !!liq)));
@@ -804,6 +819,7 @@ export default function DeclarantCodageDossier() {
                     {manques!.rfcv.length > 0 && <li>la valeur du RFCV en {d.devise} : {enumerer(manques!.rfcv, groupes.length, 'ligne')}</li>}
                     {manques!.rattachements.length > 0 && <li>la ligne du RFCV : {enumerer(manques!.rattachements, lignes.length)}</li>}
                     {manques!.poids.length > 0 && <li>le poids brut : {enumerer(manques!.poids, groupes.length, 'ligne')}. Il se lit sur la packing list ; déposez-la, ou saisissez-le dans « Lignes de la déclaration ».</li>}
+                    {manques!.nets.length > 0 && <li>le poids net : {enumerer(manques!.nets, groupes.length, 'ligne')}. Une taxe de ce code se calcule au kilo net.</li>}
                     {manques!.champs.length > 0 && <li>ce que les documents n’indiquent pas (mettez 0 si c’est nul) :</li>}
                   </ul>
                   {manques!.poids.length > 0 && poidsRepartis && (
@@ -901,6 +917,14 @@ export default function DeclarantCodageDossier() {
           <Etiquette titre="Régime statistique" className="sm:col-span-2">
             {fige ? <Input readOnly value={d.regime} aria-label="Régime" /> : (
               <ChoixListe options={ref.regimes} valeur={d.regime} onChange={(v) => v && void enregistrerDossier({ regime: v })} />
+            )}
+          </Etiquette>
+          <Etiquette titre="Dispense de RPI" className="sm:col-span-2">
+            {fige ? <Input readOnly value={d.rpi_exemption ?? 'Aucune'} aria-label="Dispense de RPI" /> : (
+              <ChoixListe
+                options={['Aucune', ...EXEMPTIONS_RPI].map((x) => ({ valeur: x, libelle: x }))}
+                valeur={d.rpi_exemption ?? 'Aucune'} onChange={(v) => void enregistrerDossier({ rpi_exemption: !v || v === 'Aucune' ? null : v })}
+              />
             )}
           </Etiquette>
         </div>
@@ -1060,6 +1084,40 @@ export default function DeclarantCodageDossier() {
               </tbody>
             </table>
           </div>
+          {groupes.some((g) => g.speciales.length > 0) && (
+            <div className="mt-3 rounded-lg border p-3" data-testid="speciales">
+              <h3 className="text-sm font-semibold">Taxes spéciales du tarif</h3>
+              <p className="text-sm text-muted-foreground">
+                Corrigez le taux si un code additionnel s’applique, mettez 0 si la taxe ne concerne pas l’article. Vide, le taux du tarif revient.
+              </p>
+              <ul className="mt-2 divide-y">
+                {groupes.flatMap((g) => g.speciales.map((t) => {
+                  const taxe = taxes.find((x) => x.code === t.code);
+                  const unite = taxe?.mode === 'poids_net' ? 'F par kg net' : '%';
+                  return (
+                    <li key={`${g.articles[0].id}-${t.code}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
+                      <span className="font-bold">Ligne {g.numero}</span>
+                      <span className="tabular-nums">{g.hs_code}</span>
+                      <span className="min-w-48 flex-1">
+                        {t.code} — {taxe?.libelle}
+                        {taxe?.note && <span className="block text-xs text-muted-foreground">{taxe.note}</span>}
+                      </span>
+                      {taxe?.mode === 'manuel' ? <span className="font-semibold">À calculer à la main</span> : (
+                        <span className="flex items-center gap-2">
+                          <Champ
+                            numerique valeur={t.retenu} etiquette={`${t.code}, ligne ${g.numero}`} lecture={fige} className="w-20"
+                            onValider={(v) => enregistrerSpeciale(g, t.code, v as number | null)}
+                          />
+                          {unite}
+                        </span>
+                      )}
+                      {t.retenu !== t.tarif && <span className="text-xs text-muted-foreground">Tarif : {nombre(t.tarif)}</span>}
+                    </li>
+                  );
+                }))}
+              </ul>
+            </div>
+          )}
         </section>
       )}
 
@@ -1260,11 +1318,17 @@ export default function DeclarantCodageDossier() {
             </p>
           ) : (
             <>
+              {horsTotal.length > 0 && (
+                <div role="alert" className="mt-3 rounded-lg border border-destructive bg-destructive/10 p-3 text-sm">
+                  <p className="font-semibold">À calculer à la main — le total ne contient pas :</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">{horsTotal.map((t) => <li key={t}>{t}</li>)}</ul>
+                </div>
+              )}
               <div className="mt-3 overflow-x-auto rounded-lg border" tabIndex={0} role="region" aria-label="Liquidation par ligne">
                 <table className="w-full whitespace-nowrap text-right text-sm tabular-nums">
                   <thead className="bg-muted text-xs">
                     <tr>
-                      {['Ligne', 'Code SH', 'FOB', 'Fret', 'Assurance', 'CAF', 'DD', 'RST', 'PCS', 'PUA', 'PCC', 'Taux TVA', 'TVA', 'Total'].map((t) => (
+                      {['Ligne', 'Code SH', 'FOB', 'Fret', 'Assurance', 'CAF', 'DD', 'RST', 'PCS', 'PUA', 'PCC', ...(avecSpeciales ? ['Taxes spéciales'] : []), 'Taux TVA', 'TVA', 'Total'].map((t) => (
                         <th key={t} className="px-3 py-2 font-semibold">{t}</th>
                       ))}
                     </tr>
@@ -1279,6 +1343,7 @@ export default function DeclarantCodageDossier() {
                           {[x.fob_fcfa, x.fret_fcfa, x.assurance_fcfa, x.caf_fcfa, m.DD, m.RST, m.PCS, m.PUA, m.PCC].map((v, k) => (
                             <td key={k} className="px-3 py-2">{fcfa(v ?? 0)}</td>
                           ))}
+                          {avecSpeciales && <td className="px-3 py-2">{taxesSpeciales(x) || '—'}</td>}
                           <td className="px-3 py-2">{tauxTva(x)} %</td>
                           <td className="px-3 py-2">{fcfa(m.TVA ?? 0)}</td>
                           <td className="px-3 py-2 font-semibold">{fcfa(x.taxes.reduce((s, t) => s + t.montant_fcfa, 0))}</td>

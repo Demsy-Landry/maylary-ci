@@ -876,6 +876,7 @@ export interface VerificationTec {
   unite_us?: string | null;
   taux_dd_pourcent: number | null;
   taux_tva_pourcent?: number | null;
+  taxes_speciales?: Record<string, number>;
   categorie?: number | null;
   statut?: string;
   verifie_en_base: boolean;
@@ -917,6 +918,8 @@ export interface LigneDeclaration {
   taux_dd?: number | null;
   fob: number;
   poids_brut: number;
+  /** Sert aux taxes au kilo : emballages, volailles, sucre… */
+  poids_net?: number | null;
 }
 
 export interface TaxeLiquidee {
@@ -926,6 +929,10 @@ export interface TaxeLiquidee {
   taux: number;
   montant_fcfa: number;
   confirme: boolean;
+  /** Propre à certains codes : boissons, tabacs, emballages… */
+  speciale?: boolean;
+  /** `base_fcfa` est alors en kilos nets, et `taux` en francs par kilo. */
+  par_kg?: boolean;
 }
 
 export interface LigneLiquidee {
@@ -947,6 +954,8 @@ export interface LigneLiquidee {
   caf_fcfa: number;
   base_tva_fcfa: number;
   taxes: TaxeLiquidee[];
+  /** Dues d'après le tarif, mais que l'outil ne sait pas chiffrer : absentes du total. */
+  a_calculer?: { code: string; libelle: string; motif: string }[];
 }
 
 export interface Liquidation {

@@ -6,6 +6,7 @@ import {
   taxesOrdonnees,
   type ValeursDeclaration,
   type LigneDeclaration,
+  taxesHorsTotal,
 } from '@/lib/declaration';
 
 /**
@@ -349,9 +350,9 @@ export function construireDeclarationPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.2);
       doc.setTextColor(...ENCRE);
-      doc.text(`base ${montant(t.base_fcfa)}`, MARGE + 82, yt);
+      doc.text(t.par_kg ? `${montant(t.base_fcfa)} kg nets` : `base ${montant(t.base_fcfa)}`, MARGE + 82, yt);
       if (t.taux > 0) {
-        doc.text(pourcent(t.taux), MARGE + 118, yt);
+        doc.text(t.par_kg ? `${montant(t.taux)} F/kg` : pourcent(t.taux), MARGE + 118, yt);
       }
       doc.text(montant(t.montant_fcfa), LARGEUR - MARGE - 2, yt, { align: 'right' });
       yt += 4.6;
@@ -402,6 +403,15 @@ export function construireDeclarationPdf(
     align: 'right',
   });
   y += 22;
+  const reste = taxesHorsTotal(liquidation.lignes);
+  if (reste.length) {
+    doc.setFontSize(7.5);
+    const texte = doc.splitTextToSize(`À calculer à la main, non compris dans ce total : ${reste.join(' ')}`, UTILE) as string[];
+    place(texte.length * 3.4 + 3);
+    doc.setTextColor(190, 40, 40);
+    doc.text(texte, MARGE, y + 1);
+    y += texte.length * 3.4 + 3;
+  }
 
   // ---------- Signatures ----------
   place(30);

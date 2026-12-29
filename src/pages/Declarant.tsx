@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import PublicHeaderGP from '@/components/PublicHeaderGP';
 import NavDeclarant from '@/components/NavDeclarant';
 import AlerteMarchandiseReglementee from '@/components/AlerteMarchandiseReglementee';
@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useReferencement } from '@/hooks/useReferencement';
+import { AU_KILO, taxesHorsTotal, taxesSpeciales } from '@/lib/declaration';
 import { PAGES } from '@/lib/referencement-pages';
 import {
   telechargerBulletinPdf,
@@ -459,6 +460,12 @@ export default function Declarant() {
                       <dd className="tabular-nums text-foreground">
                         {verification.taux_tva_pourcent == null ? 'non renseignée' : `${verification.taux_tva_pourcent} %`}
                       </dd>
+                      {Object.entries(verification.taxes_speciales ?? {}).map(([code, taux]) => (
+                        <Fragment key={code}>
+                          <dt className="text-muted-foreground">Taxe spéciale {code}</dt>
+                          <dd className="tabular-nums text-foreground">{taux} {AU_KILO.has(code) ? 'F par kg net' : ['TUB', 'TUF', 'TUE'].includes(code) ? '(carburants)' : '%'}</dd>
+                        </Fragment>
+                      ))}
                     </dl>
                     <p className="mt-3 text-xs text-muted-foreground">{verification.mention}</p>
                     {verification.statut === 'a_verifier' && (
@@ -1075,6 +1082,7 @@ export default function Declarant() {
                                 {' · '}
                                 {(l.part_fret * 100).toFixed(1)} % du poids ·{' '}
                                 {(l.part_valeur * 100).toFixed(1)} % de la valeur
+                                {taxesSpeciales(l) && ` · ${taxesSpeciales(l)}`}
                               </p>
                             </td>
                             <td className="px-3 py-2 text-right tabular-nums">{fcfa(l.fob_fcfa)}</td>
@@ -1107,6 +1115,9 @@ export default function Declarant() {
                       {fcfa(liquidation.total_a_payer_fcfa)}
                     </p>
                   </div>
+                  {taxesHorsTotal(liquidation.lignes).map((t) => (
+                    <p key={t} className="mt-2 text-xs font-medium text-destructive">Non compris dans ce total. {t}</p>
+                  ))}
                   {liquidation.regime.caution_requise && (
                     <p className="mt-2 text-xs font-medium text-foreground">
                       Régime sous caution : aucun droit n'est payé maintenant, une caution ou un
