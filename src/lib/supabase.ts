@@ -1852,7 +1852,9 @@ export interface DocumentImport {
  *
  *   DD = CAF × taux · RST 1 % · PCS 0,8 % · PUA 0,2 % · PCC 0,5 %
  *   TVA = (CAF + DD + RST) × 18 %      ← jamais sur PCS/PUA/PCC
- *   RPI = FOB × 0,75 %, plancher 100 000 · TS = 20 000 par déclaration
+ *   RPI = 0,75 % du FOB, minimum 100 000, au-delà d'un million ; 70 000 de
+ *   500 000 à un million (circulaire DGD n° 1622 du 09/07/2013)
+ *   TS = 20 000 par déclaration
  *
  * Le fret et le transit local n'y figurent pas : ils dépendent d'une route et
  * d'un barème, et aucun des deux ne se devine. L'écran les annonce « à coter »
@@ -1878,7 +1880,7 @@ export function droitsEtTaxesFcfa(cafFcfa: number, fobFcfa: number, tauxDd: numb
   const pua = Math.round(cafFcfa * 0.002);
   const pcc = Math.round(cafFcfa * 0.005);
   const tva = Math.round((cafFcfa + dd + rst) * 0.18);
-  const rpi = Math.max(Math.round(fobFcfa * 0.0075), 100_000);
+  const rpi = fobFcfa > 1_000_000 ? Math.max(Math.round(fobFcfa * 0.0075), 100_000) : fobFcfa >= 500_000 ? 70_000 : 0;
   const ts = 20_000;
   return dd + rst + pcs + pua + pcc + tva + rpi + ts;
 }

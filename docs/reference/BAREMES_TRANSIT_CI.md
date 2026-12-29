@@ -40,6 +40,7 @@ avec sa date et sa source, jamais comme un montant dû.
 | Règle | Valeur | Référence |
 |---|---|---|
 | Seuil d'obligation du RFCV | 1 000 000 FCFA de valeur FOB | Convention État de Côte d'Ivoire — Webb Fontaine du 28/02/2013 ; circulaire n° 1618/MPMEF/DGD du 21/06/2013 |
+| Redevance informatique (RPI) | 0,75 % du FOB attesté, minimum 100 000, si FOB > 1 000 000 ; forfait 70 000 de 500 000 à 1 000 000 | Circulaire n° 1622/MPMEF/DGD du 09/07/2013 |
 | Délai de délivrance du RFCV | 5 jours ouvrés après dossier complet | idem |
 | Caution d'agrément du commissionnaire | 50 000 000 FCFA (contre 30 M avant) | Réforme des Douanes, en vigueur au 01/01/2026 |
 | Crédit d'enlèvement | 100 000 000 FCFA (contre 50 M avant) | idem |

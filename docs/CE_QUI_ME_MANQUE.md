@@ -183,12 +183,10 @@ Une seule erreur d'affectation ferait tomber ce total à côté. Il tombe juste.
 **Forme la plus simple :** une photo d'un de vos devis réels, ou une liste
 écrite au fil de la plume. Je m'occupe de la mise en forme.
 
-**Deux choses que votre cotation soulève, et sur lesquelles j'ai besoin de vous :**
+**Ce que votre cotation soulève :**
 
-- **Le RPI y figure à 70 000.** La règle codée dans le moteur est
-  *FOB × 0,75 %, plancher 100 000 par déclaration*. Sur cette cotation, ni le
-  taux ni le plancher ne rendent 70 000. Est-ce un forfait de votre CAD, une
-  ancienne règle, ou ai-je mal lu la ligne ?
+- **Le RPI y figure à 70 000 : résolu.** La circulaire n° 1622 du 09/07/2013 fixe
+  ce forfait quand le FOB va de 500 000 à 1 000 000. Le moteur le suit.
 - **La TVA du bloc « débours divers » est de 36 654.** Elle correspond à 18 %
   d'une base de 203 633, que je n'arrive pas à reconstituer à partir des lignes
   visibles. Sur quoi porte-t-elle exactement ?
