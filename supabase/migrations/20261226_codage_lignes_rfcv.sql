@@ -35,7 +35,7 @@
 -- LE PLUS ÉLEVÉ L'EMPORTE : fret aérien de la facture ou de la LTA ; assurance
 -- du fournisseur ou assurance locale.
 --
--- LE POIDS NE SE RÉPARTIT TOUJOURS PAS. Celui d'une ligne est, dans l'ordre :
+-- LE POIDS NE SE RÉPARTIT JAMAIS DE LUI-MÊME. Celui d'une ligne est, dans l'ordre :
 -- la somme de ses articles si tous en portent un ; celui saisi pour la ligne ;
 -- celui du RFCV si la ligne n'est pas éclatée. Sinon il manque.
 
@@ -152,7 +152,9 @@ begin
 
   -- Un poids saisi est un nombre positif, ou rien.
   if exists (select 1 from jsonb_each(new.poids_lignes) p, lateral jsonb_each(p.value) v
-              where v.key not in ('brut', 'net') or jsonb_typeof(v.value) not in ('number', 'null')
+              -- « reparti » : calculé selon le FOB, à la demande du déclarant.
+              where (v.key = 'reparti' and jsonb_typeof(v.value) <> 'boolean')
+                 or v.key not in ('brut', 'net', 'reparti') or (v.key <> 'reparti' and jsonb_typeof(v.value) not in ('number', 'null'))
                  or (jsonb_typeof(v.value) = 'number' and v.value::text::numeric < 0)) then
     raise exception 'Poids de ligne illisible.' using errcode = '22023';
   end if;

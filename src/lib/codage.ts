@@ -184,7 +184,8 @@ export interface DossierCodage {
   entete: Record<string, string>;
   alertes: string[];
   rfcv_lignes: LigneRfcv[];
-  poids_lignes: Record<string, { brut?: number | null; net?: number | null }>;
+  /** `reparti` : calculé selon le FOB, à la demande du déclarant. */
+  poids_lignes: Record<string, { brut?: number | null; net?: number | null; reparti?: boolean }>;
   statut: 'brouillon' | 'valide';
   liquidation: LiquidationCodage | null;
   caf_total: number | null;
@@ -271,8 +272,8 @@ export interface GroupeCodage {
   source_fob: 'rfcv' | 'mise_a_fob' | 'facture';
   poids_brut: number | null;
   poids_net: number | null;
-  /** Le poids brut ne vient pas des articles : il se saisit pour la ligne. */
-  poids_a_saisir: boolean;
+  /** Le poids brut n'a pas été lu : il a été réparti selon le FOB. */
+  poids_reparti: boolean;
 }
 
 const totalOuRien = (valeurs: (number | null)[]) =>
@@ -283,6 +284,18 @@ const centimes = (n: number) => Math.round(n * 100 + 1e-6) / 100;
 /** Seul l'EXW demande une mise à FOB. */
 export const estExw = (d: Pick<DossierCodage, 'entete'>) => (d.entete?.nature_contrat ?? '').trim().toUpperCase() === 'EXW';
 
+/** Un total partagé selon `parts` : la somme retombe dessus au centième. */
+const partager = (total: number, parts: number[]) => {
+  const somme = parts.reduce((s, p) => s + p, 0);
+  if (somme <= 0) return parts.map(() => null);
+  let cumul = 0;
+  return parts.map((p) => {
+    const avant = centimes((total * cumul) / somme);
+    cumul += p;
+    return centimes(centimes((total * cumul) / somme) - avant);
+  });
+};
+
 type BaseFob = Pick<DossierCodage, 'poids_lignes' | 'rfcv_lignes' | 'devise' | 'entete' | 'frais_fob'>;
 
 /**
@@ -291,16 +304,6 @@ type BaseFob = Pick<DossierCodage, 'poids_lignes' | 'rfcv_lignes' | 'devise' | '
  * On arrondit le cumul, pas les parts : la somme retombe sur le total.
  */
 function valoriser(d: BaseFob, groupes: { ligne: number | null; facture: number | null; atteste: number | null }[]) {
-  const partager = (total: number, parts: number[]) => {
-    const somme = parts.reduce((s, p) => s + p, 0);
-    if (somme <= 0) return parts.map(() => null);
-    let cumul = 0;
-    return parts.map((p) => {
-      const avant = centimes((total * cumul) / somme);
-      cumul += p;
-      return centimes(centimes((total * cumul) / somme) - avant);
-    });
-  };
   const factures = groupes.map((g) => g.facture);
   const total = totalOuRien(factures);
   const majores =
@@ -380,9 +383,25 @@ export function grouper(d: BaseFob, lignes: LigneCodage[]): GroupeCodage[] {
       fob_facture: totalOuRien(articles.map((a) => a.valeur_fob)),
       poids_brut: brut ?? saisi?.brut ?? rfcv?.poids_brut ?? null,
       poids_net: totalOuRien(articles.map((a) => a.poids_net)) ?? saisi?.net ?? rfcv?.poids_net ?? null,
-      poids_a_saisir: brut === null,
+      poids_reparti: brut === null && saisi?.brut != null && saisi.reparti === true,
     };
   });
+}
+
+/**
+ * Le poids brut total, moins ce qui est déjà connu, réparti selon le FOB sur
+ * les lignes sans poids. Formule de la référence § 3.4, celle que suit aussi le
+ * RFCV pour sa valeur taxable. Jamais d'office : un poids lu vaut toujours mieux.
+ * `null` : il manque le total ou une valeur, ou il ne reste rien à répartir.
+ */
+export function repartirPoids(d: DossierCodage, groupes: GroupeCodage[]): DossierCodage['poids_lignes'] | null {
+  const sans = groupes.filter((g) => !g.poids_brut);
+  if (!sans.length || !d.poids_brut_total || sans.some((g) => !g.code_en_base || !g.valeur_fob)) return null;
+  const reste = centimes(d.poids_brut_total - groupes.reduce((t, g) => t + (g.poids_brut ?? 0), 0));
+  if (reste < 0.01 * sans.length) return null;
+  const parts = partager(reste, sans.map((g) => g.valeur_fob!));
+  // Une ligne ne peut pas peser zéro : le calcul la refuserait.
+  return Object.fromEntries(sans.map((g, i) => [g.cle, { ...d.poids_lignes?.[g.cle], brut: Math.max(0.01, parts[i] ?? 0), reparti: true }]));
 }
 
 /** « Phare avant (+ 12 articles) ». */

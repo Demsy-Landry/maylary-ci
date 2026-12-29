@@ -183,6 +183,8 @@ set local role authenticated;
 select pg_temp.refuse('select app_e08c374bc4_codage_liquider(id) from g', 'liquider des sous-lignes sans poids');
 update app_e08c374bc4_codage_dossiers set poids_lignes = '{"1|3822.19.00.00|CN|1,3":{"brut":8},"1|8421.19.00.00|CN|2":{"brut":4.5}}' where id = (select id from g);
 select pg_temp.refuse('update app_e08c374bc4_codage_dossiers set poids_lignes = ''{"x":{"brut":-1}}'' where id = (select id from g)', 'saisir un poids négatif');
+select pg_temp.refuse('update app_e08c374bc4_codage_dossiers set poids_lignes = ''{"x":{"reparti":3}}'' where id = (select id from g)', 'une marque de répartition illisible');
+update app_e08c374bc4_codage_dossiers set poids_lignes = jsonb_set(poids_lignes, '{x}', '{"brut":1,"reparti":true}') where id = (select id from g);
 reset role;
 select pg_temp.verifie(pg_temp.lignes() = '1.1=3822.19.00.00/CN/40/8 1.2=8421.19.00.00/CN/20/4.5', 'le poids saisi vaut pour sa sous-ligne');
 update app_e08c374bc4_codage_lignes set hs_code = '3822.19.00.00' where dossier_id = (select id from g);

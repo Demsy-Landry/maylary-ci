@@ -24,7 +24,7 @@ Les consignes de lecture (`CONSIGNE_EXTRACTION`) et de classement (`CONSIGNE_CLA
 
 ## Règles
 
-- Un poids, un fret ou une assurance absents des pièces restent vides. Ne jamais les répartir ni les estimer.
+- Un poids, un fret ou une assurance absents des pièces restent vides. Ne jamais les répartir ni les estimer. Seul le poids brut peut être réparti selon le FOB, et seulement par le déclarant, avec le bouton de l'application.
 - **La ligne du RFCV commande.** Deux lignes du RFCV ne se réunissent jamais, même sous un seul code. Dans une ligne, même code et même origine se regroupent ; sinon la ligne s'éclate (1.1, 1.2…) et chaque sous-ligne se calcule avec ses propres valeurs. La base le fait seule (`codage_grouper`) : ne rien regrouper à la main dans les articles.
 - **La valeur du RFCV est définitive** (la DARRV peut redresser la facture). Sans RFCV, la valeur de la facture n'est que provisoire.
 - Mise à FOB seulement si la facture est en EXW et qu'il n'y a pas de RFCV : inscrire les frais de départ dans `frais_fob`, ne jamais les inventer.

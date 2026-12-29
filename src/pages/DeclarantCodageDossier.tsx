@@ -24,7 +24,7 @@ import { taxesOrdonnees } from '@/lib/declaration';
 import { TEC_TABLE, supabase, type PositionTec } from '@/lib/supabase';
 import {
   CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, DOCUMENTS_IMPRIMABLES, MENTION_CODAGE,
-  PanneCodage, REPERAGE_MAX, RUBRIQUES_FORMULAIRE, appelerCodage, codeCorrige, designationGroupe, ecartsRfcv, estExw, estProvisoire, formerLots, grouper, lireNombre, manquesAuCalcul, urgence, valeursRfcv,
+  PanneCodage, REPERAGE_MAX, RUBRIQUES_FORMULAIRE, appelerCodage, codeCorrige, designationGroupe, ecartsRfcv, estExw, estProvisoire, formerLots, grouper, lireNombre, manquesAuCalcul, repartirPoids, urgence, valeursRfcv,
   type DocumentCodage, type DocumentImprimable, type DossierCodage, type GroupeCodage, type LigneCodage, type Repere,
 } from '@/lib/codage';
 
@@ -323,9 +323,16 @@ export default function DeclarantCodageDossier() {
   /** Le poids d'une ligne entière, quand la packing list ne le donne pas par article. */
   const enregistrerPoids = (g: GroupeCodage, quoi: 'brut' | 'net', v: number | null) => {
     const suite = fileCases.current.then(() => {
-      const poids = { ...poidsLus.current, [g.cle]: { ...poidsLus.current[g.cle], [quoi]: v } };
+      const poids = { ...poidsLus.current, [g.cle]: { ...poidsLus.current[g.cle], [quoi]: v, ...(quoi === 'brut' && { reparti: false }) } };
       return enregistrerDossier({ poids_lignes: poids });
     });
+    fileCases.current = suite.catch(() => false);
+    return suite;
+  };
+
+  /** Seulement à la demande : les pièces ne donnent que le poids total. */
+  const repartirLePoids = (poids: DossierCodage['poids_lignes']) => {
+    const suite = fileCases.current.then(() => enregistrerDossier({ poids_lignes: { ...poidsLus.current, ...poids } }));
     fileCases.current = suite.catch(() => false);
     return suite;
   };
@@ -659,6 +666,7 @@ export default function DeclarantCodageDossier() {
   const ecarts = ecartsRfcv(d, groupes);
   const valeurs = valeursRfcv(d, groupes);
   const provisoire = estProvisoire(groupes);
+  const poidsRepartis = repartirPoids(d, groupes);
   const parAvion = !['1', '2', '3', '5'].includes(d.entete?.transport_mode ?? '');
   const sourcesFret = [d.fret_facture, d.fret_transport, d.fret_rfcv].filter((v) => v !== null).length;
   const sourcesAssurance = [d.assurance_facture, d.assurance_locale, d.assurance_rfcv].filter((v) => v !== null).length;
@@ -798,6 +806,16 @@ export default function DeclarantCodageDossier() {
                     {manques!.poids.length > 0 && <li>le poids brut : {enumerer(manques!.poids, groupes.length, 'ligne')}. Il se lit sur la packing list ; déposez-la, ou saisissez-le dans « Lignes de la déclaration ».</li>}
                     {manques!.champs.length > 0 && <li>ce que les documents n’indiquent pas (mettez 0 si c’est nul) :</li>}
                   </ul>
+                  {manques!.poids.length > 0 && poidsRepartis && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <Button size="sm" variant="outline" disabled={!!occupe} onClick={() => void repartirLePoids(poidsRepartis)}>
+                        Répartir le poids total selon le FOB
+                      </Button>
+                      <span className="text-muted-foreground">
+                        {nombre(d.poids_brut_total)} kg en tout. À n’utiliser que si aucun document ne donne le poids par ligne.
+                      </span>
+                    </div>
+                  )}
                   {manques!.champs.length > 0 && (
                     <div className="mt-3 grid gap-3 sm:grid-cols-3" data-testid="manques">
                       {manques!.champs.map((c) => <div key={c}>{champDossier(c, TITRES_MANQUES[c](d.devise), true)}</div>)}
@@ -1024,6 +1042,7 @@ export default function DeclarantCodageDossier() {
                                 onValider={(v) => enregistrerPoids(g, quoi, v as number | null)}
                               />
                             )}
+                            {quoi === 'brut' && g.poids_reparti && <span className="mt-1 block text-xs text-muted-foreground">Réparti selon le FOB</span>}
                           </td>
                         );
                       })}
