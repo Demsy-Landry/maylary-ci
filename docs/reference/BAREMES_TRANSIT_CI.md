@@ -40,7 +40,7 @@ avec sa date et sa source, jamais comme un montant dû.
 | Règle | Valeur | Référence |
 |---|---|---|
 | Seuil d'obligation du RFCV | 1 000 000 FCFA de valeur FOB | Convention État de Côte d'Ivoire — Webb Fontaine du 28/02/2013 ; circulaire n° 1618/MPMEF/DGD du 21/06/2013 |
-| Redevance informatique (RPI) | 0,75 % du FOB attesté, minimum 100 000, si FOB > 1 000 000 ; forfait 70 000 de 500 000 à 1 000 000 | Circulaire n° 1622/MPMEF/DGD du 09/07/2013 |
+| Redevance informatique (RPI) | 0,75 % du FOB attesté, minimum 100 000, si FOB > 1 000 000 ; forfait 70 000 au-delà de 500 000 et jusqu'à 1 000 000 ; exemption jusqu'à 500 000 | Circulaires DGD n° 1622 du 09/07/2013 et n° 1719 du 29/05/2015 |
 | Délai de délivrance du RFCV | 5 jours ouvrés après dossier complet | idem |
 | Caution d'agrément du commissionnaire | 50 000 000 FCFA (contre 30 M avant) | Réforme des Douanes, en vigueur au 01/01/2026 |
 | Crédit d'enlèvement | 100 000 000 FCFA (contre 50 M avant) | idem |
@@ -120,3 +120,20 @@ principal est à zéro.
 
 Il n'y a donc rien à corriger dans le code. Dès qu'un crédit est déposé sur le
 compte Google, la fonction produit les visuels et les dépose dans le stockage.
+
+## Textes de la Direction générale des Douanes relevés le 29/12/2026
+
+Source : base documentaire de `www.douanes.ci`. **Relevé, pas encore appliqué dans
+le moteur**, sauf la RPI.
+
+| Sujet | Règle | Référence |
+|---|---|---|
+| Taxes par code SH | `TEC_taxes_nationales_2026-03-27.tsv` : TVA à 0, 9 ou 18 %, accises et taxes spéciales | TEC enrichi, version SYDAM World du 27/03/2026 |
+| RPI, exemptions | Animaux vivants, poissons, fruits et légumes frais, or, échantillons commerciaux, produits pétroliers (sauf huiles minérales et graisses)… ; mise à la consommation à la suite d'un régime suspensif | Circulaires n° 1623 du 12/07/2013 et n° 1719 du 29/05/2015 |
+| TVA à 9 % sur demande | Jute et sisal, aliments du bétail et de basse-cour, intrants d'aliments et d'engrais : code additionnel 9VA | Circulaire n° 2389 du 29/01/2026 |
+| AIRSI (SYDAM : ASI) | 5 % de la valeur en douane ; importateurs à l'impôt synthétique ou à la taxe forfaitaire ; hors biens d'équipement | Circulaire n° 1995 du 01/02/2019 |
+| Origine Union européenne | DD à 0 pour les codes des quatre phases ; les autres taxes restent dues ; numéro ATD/APE et déclaration séparée | Circulaires n° 2424 du 23/09/2026, n° 2054 et n° 2067 |
+| PUA | Ne vise que les marchandises des États hors Union africaine | Circulaire n° 1862 du 29/06/2017 |
+| PCS | 0,8 % sur les marchandises des pays tiers à l'UEMOA | Circulaire n° 1960 du 02/10/2018 |
+| Fret aérien | Compté en entier : l'abattement de 20 % est supprimé | Note d'information n° 290 du 26/09/2014 |
+| Assurance | Obligatoire ; absence de certificat : amende de 20 % de la valeur | Circulaire n° 848 du 13/05/1997 |

@@ -157,8 +157,9 @@ TVA = (CAF + DD + RST) × 18 %
 
 ```
 RPI = FOB × 0,75 %, minimum 100 000 XOF   si FOB > 1 000 000  (Redevance de Prestation Informatique)
-RPI = 70 000 XOF                          si FOB de 500 000 à 1 000 000
-      (circulaire n° 1622/MPMEF/DGD du 09/07/2013 ; rien n'y est fixé sous 500 000)
+RPI = 70 000 XOF                          si FOB au-delà de 500 000 et jusqu'à 1 000 000
+RPI = 0                                   si FOB <= 500 000
+      (circulaires DGD n° 1622 du 09/07/2013 et n° 1719 du 29/05/2015)
 TS  = 20 000 XOF par déclaration          (Timbre Statistique — PAS par ligne)
 ```
 

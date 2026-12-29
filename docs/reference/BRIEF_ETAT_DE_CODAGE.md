@@ -97,8 +97,9 @@ La conversion s'applique au **FOB et au fret**. L'assurance est saisie et conser
 
 ```
 RPI = max(FOB_total × 0,75 % , 100 000 XOF)   si FOB_total > 1 000 000
-RPI = 70 000 XOF                              si FOB_total de 500 000 à 1 000 000
-      (circulaire n° 1622/MPMEF/DGD du 09/07/2013)
+RPI = 70 000 XOF                              si FOB_total au-delà de 500 000 et jusqu'à 1 000 000
+RPI = 0                                       si FOB_total <= 500 000
+      (circulaires DGD n° 1622 du 09/07/2013 et n° 1719 du 29/05/2015)
 TS  = 20 000 XOF forfaitaire par déclaration
 ```
 

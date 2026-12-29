@@ -168,7 +168,7 @@ select pg_temp.verifie((select bool_and((l->>'fob_fcfa')::numeric = trunc((array
          and abs((l->>'fret_fcfa')::numeric - 65595 * (array[1, 2, 3])[n] / 6.0) <= 1
          and abs((l->>'assurance_fcfa')::numeric - 1000 * (array[10, 20, 30])[n] / 60.0) <= 1)
   from r2, jsonb_array_elements(j->'lignes') with ordinality z(l, n)), 'FOB, fret au poids et assurance au FOB, par sous-ligne');
-select pg_temp.verifie((select (j#>>'{totaux_taxes,TS}')::numeric = 20000 and (j#>>'{totaux_taxes,RPI}')::numeric = 0 from r2), 'TS une seule fois malgré l''éclatement, pas de RPI sous 500 000 de FOB');
+select pg_temp.verifie((select (j#>>'{totaux_taxes,TS}')::numeric = 20000 and (j#>>'{totaux_taxes,RPI}')::numeric = 0 from r2), 'TS une seule fois malgré l''éclatement, pas de RPI jusqu''à 500 000 de FOB');
 update app_e08c374bc4_codage_lignes set origine = 'CN' where dossier_id = (select id from g) and numero_ligne = 3;
 select pg_temp.verifie((select liquidation is null from app_e08c374bc4_codage_dossiers where id = (select id from g)), 'changer une origine efface la liquidation');
 
@@ -293,7 +293,7 @@ reset role;
 -- La RPI par tranches, au franc près aux deux seuils (circulaire n° 1622).
 select pg_temp.verifie((select string_agg((app_e08c374bc4_liquider_declaration_noyau(
     jsonb_build_array(jsonb_build_object('fob', f, 'poids_brut', 1, 'position', '3822.19.00.00')), 0, 0, 1, '4000')#>>'{totaux_taxes,RPI}'), ' ' order by f)
-  from unnest(array[499999, 500000, 1000000, 1000001, 20000000]) f) = '0 70000 70000 100000 150000', 'RPI : 0, 70 000, 70 000, 100 000 puis 0,75 %');
+  from unnest(array[500000, 500001, 1000000, 1000001, 20000000]) f) = '0 70000 70000 100000 150000', 'RPI : 0, 70 000, 70 000, 100 000 puis 0,75 %');
 select pg_temp.verifie((app_e08c374bc4_liquider_declaration_noyau('[{"fob":300000,"poids_brut":1,"position":"3822.19.00.00"},{"fob":300000,"poids_brut":1,"position":"3822.19.00.00"},{"fob":300000,"poids_brut":1,"position":"3822.19.00.00"}]', 0, 0, 3, '4000')#>>'{totaux_taxes,RPI}') = '70000', 'RPI sur le FOB total, une fois pour trois lignes');
 select pg_temp.verifie((app_e08c374bc4_liquider_declaration_noyau('[{"fob":800000,"poids_brut":1}]', 0, 0, 1, '1000')#>>'{totaux_taxes,RPI}') = '0', 'pas de RPI à l''exportation');
 rollback;
