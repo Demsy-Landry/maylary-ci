@@ -91,7 +91,7 @@ La conversion s'applique au **FOB et au fret**. L'assurance est saisie et conser
 | PCS | CAF × 0,8 % | Fixe |
 | PUA | CAF × 0,2 % | Fixe |
 | PCC | CAF × 0,5 % | Fixe |
-| TVA | (CAF + DD + RST) × 18 % | Fixe — PCS, PUA et PCC **exclus** de la base TVA |
+| TVA | (CAF + DD + RST) × taux | **18, 9 ou 0 % selon le code** (`tec_dd_reference.taux_tva`, TEC SYDAM World du 27/03/2026) — PCS, PUA et PCC **exclus** de la base TVA |
 
 ### 4.5 Taxes au niveau du dossier (une seule fois, pas par ligne)
 

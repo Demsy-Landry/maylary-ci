@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { ENCRE, GRIS, GRIS_CLAIR, chiffre } from '@/lib/facture-pdf';
-import { taxesOrdonnees, type LigneDeclaration, type ValeursDeclaration } from '@/lib/declaration';
+import { tauxTva, taxesOrdonnees, type LigneDeclaration, type ValeursDeclaration } from '@/lib/declaration';
 import { construireDeclarationPdf } from '@/lib/declaration-pdf';
 import { MENTION_CODAGE, codeCorrige, designationGroupe, estProvisoire, grouper, type DocumentImprimable, type DossierCodage, type GroupeCodage, type LigneCodage, type LiquidationCodage } from '@/lib/codage';
 import { decimal, dessinerArticles, dessinerDeclaration, net } from '@/lib/codage-formulaire';
@@ -267,10 +267,11 @@ function dessinerAnnexe(doc: jsPDF, d: DossierCodage, lignes: LigneCodage[], gro
   tableau(
     [
       { titre: 'N°', largeur: 10 },
-      { titre: 'CAF', largeur: 28, droite: true },
-      { titre: 'Taux DD', largeur: 16, droite: true },
-      ...codes.map((code) => ({ titre: code, largeur: code === 'DD' || code === 'TVA' ? 24 : 15, droite: true })),
-      { titre: 'Total ligne', largeur: 24, droite: true },
+      { titre: 'CAF', largeur: 26, droite: true },
+      { titre: 'Taux DD', largeur: 15, droite: true },
+      { titre: 'Taux TVA', largeur: 16, droite: true },
+      ...codes.map((code) => ({ titre: code, largeur: code === 'DD' || code === 'TVA' ? 22 : 13, droite: true })),
+      { titre: 'Total ligne', largeur: 23, droite: true },
     ],
     liq.lignes.map((l, i) => {
       const m = Object.fromEntries(l.taxes.map((t) => [t.code, t.montant_fcfa]));
@@ -278,6 +279,7 @@ function dessinerAnnexe(doc: jsPDF, d: DossierCodage, lignes: LigneCodage[], gro
         l.numero ?? String(i + 1),
         chiffre(l.caf_fcfa),
         `${decimal(groupes[i].taux_dd)} %`,
+        `${tauxTva(l)} %`,
         ...codes.map((code) => chiffre(m[code] ?? 0)),
         chiffre(l.taxes.reduce((s, t) => s + t.montant_fcfa, 0)),
       ];

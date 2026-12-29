@@ -875,6 +875,7 @@ export interface VerificationTec {
   designation?: string;
   unite_us?: string | null;
   taux_dd_pourcent: number | null;
+  taux_tva_pourcent?: number | null;
   categorie?: number | null;
   statut?: string;
   verifie_en_base: boolean;
@@ -1852,6 +1853,7 @@ export interface DocumentImport {
  *
  *   DD = CAF × taux · RST 1 % · PCS 0,8 % · PUA 0,2 % · PCC 0,5 %
  *   TVA = (CAF + DD + RST) × 18 %      ← jamais sur PCS/PUA/PCC
+ *   (taux général : sans code, on ignore si la marchandise est à 9 ou à 0 %)
  *   RPI = 0,75 % du FOB, minimum 100 000, au-delà d'un million ; 70 000 de
  *   500 000 à un million (circulaire DGD n° 1622) ; rien
  *   jusqu'à 500 000 (circulaire n° 1719 du 29/05/2015)

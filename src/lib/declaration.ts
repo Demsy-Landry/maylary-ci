@@ -157,6 +157,11 @@ export const GROUPES_DECLARATION: GroupeCases[] = [
  * rétablit l'ordre du calcul — assiettes d'abord, TVA ensuite, redevances par
  * déclaration à la fin. Un code inconnu passe après, plutôt que d'être perdu.
  */
+/** Le taux de TVA appliqué à une ligne, en pourcentage : 18, 9 ou 0 selon le code. */
+export function tauxTva(ligne: { taxes: { code: string; taux: number }[] }): number {
+  return Math.round((ligne.taxes.find((t) => t.code === 'TVA')?.taux ?? 0) * 100);
+}
+
 const ORDRE_TAXES = ['DD', 'RST', 'PCS', 'PUA', 'PCC', 'TVA', 'RPI', 'TS'];
 
 export function taxesOrdonnees(totaux: Record<string, number>): [string, number][] {

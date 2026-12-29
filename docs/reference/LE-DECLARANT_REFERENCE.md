@@ -148,7 +148,7 @@ RST = CAF × 1 %          (Redevance Statistique — taux fixe)
 PCS = CAF × 0,8 %        (Prélèvement Communautaire de Solidarité — taux fixe)
 PUA = CAF × 0,2 %        (taux fixe)
 PCC = CAF × 0,5 %        (Prélèvement Communautaire CEDEAO — taux fixe)
-TVA = (CAF + DD + RST) × 18 %
+TVA = (CAF + DD + RST) × 18 %, 9 % ou 0 % selon le code (colonne taux_tva du TEC en base)
 ```
 
 > **ATTENTION : la TVA ne se calcule PAS sur PCS/PUA/PCC.**

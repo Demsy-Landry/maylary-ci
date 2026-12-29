@@ -9,6 +9,7 @@ import {
   chiffre,
   nombreEnLettres,
 } from '@/lib/facture-pdf';
+import { tauxTva } from '@/lib/declaration';
 import type { Liquidation, LigneLiquidee } from '@/lib/supabase';
 
 /*
@@ -331,7 +332,7 @@ export function construireBulletinPdf(
     doc.text(
       `Fret ${chiffre(l.fret_fcfa)} · Assur. ${chiffre(l.assurance_fcfa)} · ` +
         `${(l.part_fret * 100).toFixed(1)} % du poids · ${(l.part_valeur * 100).toFixed(1)} % de la valeur · ` +
-        `base TVA ${chiffre(l.base_tva_fcfa)}`,
+        `TVA à ${tauxTva(l)} % sur ${chiffre(l.base_tva_fcfa)}`,
       DEPARTS[2] + 2,
       y + 7.7,
     );

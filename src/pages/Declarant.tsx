@@ -456,7 +456,9 @@ export default function Declarant() {
                       <dt className="text-muted-foreground">Unité statistique</dt>
                       <dd className="text-foreground">{verification.unite_us ?? '—'}</dd>
                       <dt className="text-muted-foreground">TVA</dt>
-                      <dd className="tabular-nums text-foreground">18 %</dd>
+                      <dd className="tabular-nums text-foreground">
+                        {verification.taux_tva_pourcent == null ? 'non renseignée' : `${verification.taux_tva_pourcent} %`}
+                      </dd>
                     </dl>
                     <p className="mt-3 text-xs text-muted-foreground">{verification.mention}</p>
                     {verification.statut === 'a_verifier' && (

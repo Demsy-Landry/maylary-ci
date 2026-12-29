@@ -68,7 +68,7 @@ select pg_temp.verifie((select round((j#>>'{lignes,0,fret_fcfa}')::numeric / 655
 select pg_temp.verifie((select (j#>>'{lignes,0,assurance_fcfa}')::numeric = 1210 from r), 'L1 : assurance 1 210 XOF');
 select pg_temp.verifie((select (j#>>'{totaux_taxes,RPI}')::numeric = round(13831504 * 0.0075) and (j#>>'{totaux_taxes,TS}')::numeric = 20000 from r), 'RPI et TS une seule fois');
 select pg_temp.verifie((select bool_and(abs(dd - caf * l.taux_dd / 100) <= 1 and abs(rst - caf * .01) <= 1 and abs(pcs - caf * .008) <= 1 and abs(pua - caf * .002) <= 1
-         and abs(pcc - caf * .005) <= 1 and abs(tva - (caf + dd + rst) * .18) <= 1 and total_ligne = dd + rst + pcs + pua + pcc + tva)
+         and abs(pcc - caf * .005) <= 1 and abs(tva - (caf + dd + rst) * case l.hs_code when '3822.19.00.00' then 0 else .18 end) <= 1 and total_ligne = dd + rst + pcs + pua + pcc + tva)
   from app_e08c374bc4_codage_liquidations q join app_e08c374bc4_codage_lignes l on l.id = q.ligne_id), 'taxes de chaque ligne : formules du § 4.4');
 select pg_temp.verifie((select total_general = (select sum(total_ligne) from app_e08c374bc4_codage_liquidations) + round(13831504 * 0.0075) + 20000 from app_e08c374bc4_codage_dossiers), 'total général : § 4.6');
 
@@ -296,4 +296,13 @@ select pg_temp.verifie((select string_agg((app_e08c374bc4_liquider_declaration_n
   from unnest(array[500000, 500001, 1000000, 1000001, 20000000]) f) = '0 70000 70000 100000 150000', 'RPI : 0, 70 000, 70 000, 100 000 puis 0,75 %');
 select pg_temp.verifie((app_e08c374bc4_liquider_declaration_noyau('[{"fob":300000,"poids_brut":1,"position":"3822.19.00.00"},{"fob":300000,"poids_brut":1,"position":"3822.19.00.00"},{"fob":300000,"poids_brut":1,"position":"3822.19.00.00"}]', 0, 0, 3, '4000')#>>'{totaux_taxes,RPI}') = '70000', 'RPI sur le FOB total, une fois pour trois lignes');
 select pg_temp.verifie((app_e08c374bc4_liquider_declaration_noyau('[{"fob":800000,"poids_brut":1}]', 0, 0, 1, '1000')#>>'{totaux_taxes,RPI}') = '0', 'pas de RPI à l''exportation');
+-- La TVA suit le code : 18 %, 9 %, 0 % ; case vide du tarif, 0 %.
+select pg_temp.verifie((select string_agg((l->>'position') || '=' || (t->>'taux')::numeric::float || '/' ||
+         ((t->>'montant_fcfa')::numeric = round((l->>'base_tva_fcfa')::numeric * (t->>'taux')::numeric))::text, ' ' order by n)
+  from jsonb_array_elements(app_e08c374bc4_liquider_declaration_noyau(
+    '[{"fob":1000000,"poids_brut":1,"position":"8708100000"},{"fob":1000000,"poids_brut":1,"position":"1901.10.00.00"},{"fob":1000000,"poids_brut":1,"position":"3822.19.00.00"},{"fob":1000000,"poids_brut":1,"position":"0101.29.00.00"}]',
+    0, 0, 4, '4000')->'lignes') with ordinality z(l, n), jsonb_array_elements(l->'taxes') t where t->>'code' = 'TVA')
+  = '8708.10.00.00=0.18/true 1901.10.00.00=0.09/true 3822.19.00.00=0/true 0101.29.00.00=0/true', 'TVA au taux du code');
+select pg_temp.verifie((select count(*) = 0 from app_e08c374bc4_tec_dd_reference where taux_tva is null), 'tous les codes ont leur TVA');
+select pg_temp.verifie((app_e08c374bc4_tec_verifier('1901.10.00.00')->>'taux_tva_pourcent')::numeric = 9, 'la vérification d''un code rend sa TVA');
 rollback;

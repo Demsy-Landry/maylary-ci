@@ -20,7 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/hooks/useAuth';
 import { libellesPourDocument, useReferentiels } from '@/hooks/useReferentiels';
 import { useReferencement } from '@/hooks/useReferencement';
-import { taxesOrdonnees } from '@/lib/declaration';
+import { tauxTva, taxesOrdonnees } from '@/lib/declaration';
 import { TEC_TABLE, supabase, type PositionTec } from '@/lib/supabase';
 import {
   CODAGE_BUCKET, CODAGE_DOCUMENTS, CODAGE_DOSSIERS, CODAGE_LIGNES, COLONNES_LIGNES, DOCUMENTS_IMPRIMABLES, MENTION_CODAGE,
@@ -1264,7 +1264,7 @@ export default function DeclarantCodageDossier() {
                 <table className="w-full whitespace-nowrap text-right text-sm tabular-nums">
                   <thead className="bg-muted text-xs">
                     <tr>
-                      {['Ligne', 'Code SH', 'FOB', 'Fret', 'Assurance', 'CAF', 'DD', 'RST', 'PCS', 'PUA', 'PCC', 'TVA', 'Total'].map((t) => (
+                      {['Ligne', 'Code SH', 'FOB', 'Fret', 'Assurance', 'CAF', 'DD', 'RST', 'PCS', 'PUA', 'PCC', 'Taux TVA', 'TVA', 'Total'].map((t) => (
                         <th key={t} className="px-3 py-2 font-semibold">{t}</th>
                       ))}
                     </tr>
@@ -1276,9 +1276,11 @@ export default function DeclarantCodageDossier() {
                         <tr key={x.numero ?? i}>
                           <td className="px-3 py-2">{x.numero ?? i + 1}</td>
                           <td className="px-3 py-2">{x.position}</td>
-                          {[x.fob_fcfa, x.fret_fcfa, x.assurance_fcfa, x.caf_fcfa, m.DD, m.RST, m.PCS, m.PUA, m.PCC, m.TVA].map((v, k) => (
+                          {[x.fob_fcfa, x.fret_fcfa, x.assurance_fcfa, x.caf_fcfa, m.DD, m.RST, m.PCS, m.PUA, m.PCC].map((v, k) => (
                             <td key={k} className="px-3 py-2">{fcfa(v ?? 0)}</td>
                           ))}
+                          <td className="px-3 py-2">{tauxTva(x)} %</td>
+                          <td className="px-3 py-2">{fcfa(m.TVA ?? 0)}</td>
                           <td className="px-3 py-2 font-semibold">{fcfa(x.taxes.reduce((s, t) => s + t.montant_fcfa, 0))}</td>
                         </tr>
                       );

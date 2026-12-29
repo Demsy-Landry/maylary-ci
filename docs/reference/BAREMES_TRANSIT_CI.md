@@ -124,7 +124,7 @@ compte Google, la fonction produit les visuels et les dépose dans le stockage.
 ## Textes de la Direction générale des Douanes relevés le 29/12/2026
 
 Source : base documentaire de `www.douanes.ci`. **Relevé, pas encore appliqué dans
-le moteur**, sauf la RPI.
+le moteur**, sauf la RPI et la TVA de chaque code.
 
 | Sujet | Règle | Référence |
 |---|---|---|
