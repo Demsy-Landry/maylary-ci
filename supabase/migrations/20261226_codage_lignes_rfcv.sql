@@ -8,6 +8,10 @@
 -- diffère ÉCLATE la ligne : 1 devient 1.1, 1.2… et chaque sous-ligne se calcule
 -- comme une ligne à part entière, avec ses propres valeurs.
 --
+-- Les lignes du RFCV sont celles de son RÉSUMÉ au SYDAM : le document liste les
+-- articles un par un, le SYDAM réunit ceux de même code attesté, dans l'ordre
+-- où les codes apparaissent. La fonction de lecture refait ce résumé.
+--
 -- Sans RFCV, les articles de même code et de même origine font une ligne.
 --
 -- Les articles restent dans `codage_lignes`, un par ligne de facture. Les
@@ -19,13 +23,15 @@
 --
 -- Le RFCV est délivré par la DARRV, organe de la douane, qui peut redresser une
 -- facture jugée trop basse. Le FOB d'une ligne est donc celui du RFCV, jamais
--- celui de la facture. Si la ligne est éclatée, ses sous-lignes gardent leurs
--- proportions de facture et retombent exactement sur la valeur du RFCV.
+-- celui de la facture. Si la ligne est éclatée, chaque sous-ligne reprend la
+-- valeur attestée de ses articles ; à défaut, les proportions de la facture. La
+-- somme retombe exactement sur la valeur du RFCV.
 --
 -- Sans RFCV (faisabilité), le FOB vient de la facture. Seul l'EXW demande une
 -- mise à FOB : les frais jusqu'à bord s'ajoutent à la valeur de chaque ligne.
 -- La DARRV l'a souvent déjà faite : rien ne s'ajoute à une valeur du RFCV.
 --
+-- Le fret et l'assurance ATTESTÉS au RFCV sont définitifs eux aussi. Avant lui,
 -- LE PLUS ÉLEVÉ L'EMPORTE : fret aérien de la facture ou de la LTA ; assurance
 -- du fournisseur ou assurance locale.
 --
@@ -34,7 +40,9 @@
 -- celui du RFCV si la ligne n'est pas éclatée. Sinon il manque.
 
 alter table app_e08c374bc4_codage_lignes
-  add column ligne_rfcv integer check (ligne_rfcv > 0);
+  add column ligne_rfcv integer check (ligne_rfcv > 0),
+  -- La valeur attestée de l'article, quand le RFCV la donne.
+  add column fob_rfcv numeric check (fob_rfcv >= 0);
 alter table app_e08c374bc4_codage_dossiers
   -- Ce que le RFCV écrit, ligne par ligne : numero, hs_code, origine, valeur_fob…
   add column rfcv_lignes jsonb not null default '[]'::jsonb check (jsonb_typeof(rfcv_lignes) = 'array'),
@@ -75,6 +83,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
     select a.ligne_rfcv rfcv, a.hs_code code, a.orig, min(a.n) premier, array_agg(a.id order by a.n) ids,
            (array_agg(a.designation order by a.n))[1] || case when count(*) > 1 then ' (+ ' || count(*) - 1 || ' article(s))' else '' end nom,
            case when bool_and(a.valeur_fob is not null) then sum(a.valeur_fob) end fob,
+           case when bool_and(a.fob_rfcv is not null) then sum(a.fob_rfcv) end atteste,
            case when bool_and(a.poids_brut is not null) then sum(a.poids_brut) end brut,
            case when bool_and(a.poids_net is not null) then sum(a.poids_net) end net,
            coalesce(a.ligne_rfcv::text, '') || '|' || coalesce(a.hs_code, '') || '|' || a.orig
@@ -87,15 +96,18 @@ language sql stable security definer set search_path = public, pg_temp as $$
            row_number() over (partition by rfcv order by premier) sous,
            row_number() over (order by rfcv nulls last, premier) rang
     from g
+  ), p as (
+    -- Ce qui partage la valeur d'une ligne éclatée.
+    select r.*, case when bool_and(atteste is not null) over (partition by rfcv) then atteste else fob end part from r
   ), c as (
     -- Cumuls dans la ligne du RFCV et dans tout le dossier : arrondir le cumul
     -- plutôt que chaque part fait retomber la somme sur le total, au centime.
-    select r.*,
-           case when bool_and(fob is not null) over (partition by rfcv) then sum(fob) over (partition by rfcv) end total_ligne,
-           sum(fob) over (partition by rfcv order by rang) cumul_ligne,
+    select p.*,
+           case when bool_and(part is not null) over (partition by rfcv) then sum(part) over (partition by rfcv) end total_ligne,
+           sum(part) over (partition by rfcv order by rang) cumul_ligne,
            case when bool_and(fob is not null) over () then sum(fob) over () end total,
            sum(fob) over (order by rang) cumul
-    from r
+    from p
   )
   select r.rang,
          case when r.rfcv is null then r.rang::text when r.soeurs = 1 then r.rfcv::text else r.rfcv || '.' || r.sous end,
@@ -105,8 +117,8 @@ language sql stable security definer set search_path = public, pg_temp as $$
              -- Dans une autre devise, la valeur ne se compare ni ne se convertit ici.
              when x.l->>'devise' is distinct from d.devise then null
              when r.soeurs = 1 then f.rfcv
-             when r.total_ligne = f.rfcv then r.fob
-             when r.total_ligne > 0 then round(f.rfcv * r.cumul_ligne / r.total_ligne, 2) - round(f.rfcv * (r.cumul_ligne - r.fob) / r.total_ligne, 2) end
+             when r.total_ligne = f.rfcv then r.part
+             when r.total_ligne > 0 then round(f.rfcv * r.cumul_ligne / r.total_ligne, 2) - round(f.rfcv * (r.cumul_ligne - r.part) / r.total_ligne, 2) end
            when 'mise_a_fob' then case
              when d.frais_fob = 0 then r.fob
              when r.total > 0 then round((r.total + d.frais_fob) * r.cumul / r.total, 2) - round((r.total + d.frais_fob) * (r.cumul - r.fob) / r.total, 2) end
@@ -162,13 +174,13 @@ begin
     raise exception 'Lignes du RFCV illisibles.' using errcode = '22023';
   end if;
 
-  -- Le fret : par avion, le plus élevé de la facture et de la LTA. Autrement,
+  -- Le fret attesté au RFCV est définitif. Avant lui : par avion, le plus élevé de la facture et de la LTA. Autrement,
   -- celui payé au fournisseur, à défaut celui du transporteur. Un mode encore
   -- inconnu se traite comme l'avion : mieux vaut provisionner trop que trop peu.
   if num_nonnulls(new.fret_facture, new.fret_transport, new.fret_rfcv) > 0 then
-    new.fret_total := greatest(
+    new.fret_total := coalesce(new.fret_rfcv,
       case when new.entete->>'transport_mode' in ('1', '2', '3', '5') then coalesce(new.fret_facture, new.fret_transport)
-           else greatest(new.fret_facture, new.fret_transport) end, new.fret_rfcv);
+           else greatest(new.fret_facture, new.fret_transport) end);
   elsif tg_op = 'UPDATE' and num_nonnulls(old.fret_facture, old.fret_transport, old.fret_rfcv) > 0 then
     new.fret_total := null;
   end if;
@@ -176,8 +188,9 @@ begin
   -- d'une facture se convertit pour être comparée ; sans taux, pas de réponse.
   if num_nonnulls(new.assurance_facture, new.assurance_locale, new.assurance_rfcv) > 0 then
     new.assurance_total := case
-      when new.taux_change is null and num_nonnulls(new.assurance_facture, new.assurance_rfcv) > 0 then null
-      else greatest(trunc(new.assurance_facture * new.taux_change), new.assurance_locale, trunc(new.assurance_rfcv * new.taux_change)) end;
+      when new.assurance_rfcv is not null then trunc(new.assurance_rfcv * new.taux_change)
+      when new.taux_change is null and new.assurance_facture is not null then null
+      else greatest(trunc(new.assurance_facture * new.taux_change), trunc(new.assurance_locale)) end;
   elsif tg_op = 'UPDATE' and num_nonnulls(old.assurance_facture, old.assurance_locale, old.assurance_rfcv) > 0 then
     new.assurance_total := null;
   end if;
@@ -343,10 +356,10 @@ begin
   if v_id is null then raise exception 'Dossier introuvable.' using errcode = '42501'; end if;
 
   insert into app_e08c374bc4_codage_lignes
-    (dossier_id, numero_ligne, designation, quantite, valeur_fob, poids_brut, poids_net, origine, hs_code, ligne_rfcv,
+    (dossier_id, numero_ligne, designation, quantite, valeur_fob, poids_brut, poids_net, origine, hs_code, ligne_rfcv, fob_rfcv,
      confiance, justification, justification_detaillee, proposition_ia)
   select v_id, row_number() over (order by numero_ligne, created_at, id), designation, quantite, valeur_fob,
-         poids_brut, poids_net, origine, hs_code, ligne_rfcv, confiance, justification, justification_detaillee, proposition_ia
+         poids_brut, poids_net, origine, hs_code, ligne_rfcv, fob_rfcv, confiance, justification, justification_detaillee, proposition_ia
   from app_e08c374bc4_codage_lignes where dossier_id = p_dossier;
   return v_id;
 end $$;
@@ -362,6 +375,9 @@ begin
     poids_brut_total = coalesce((p_entete->>'poids_brut_total')::numeric, poids_brut_total),
     nombre_colis     = coalesce((p_entete->>'nombre_colis')::integer, nombre_colis),
     devise           = coalesce(p_entete->>'devise', devise),
+    -- Le taux lu au RFCV remplit un vide ; il ne remplace pas une saisie.
+    taux_change      = case when p_entete->>'devise' is distinct from devise and p_entete->>'devise' is not null
+                            then (p_entete->>'taux_change')::numeric else coalesce(taux_change, (p_entete->>'taux_change')::numeric) end,
     fret_total       = coalesce((p_entete->>'fret_total')::numeric, fret_total),
     assurance_total  = coalesce((p_entete->>'assurance_total')::numeric, assurance_total),
     -- Un RFCV retiré du dossier ne doit pas continuer à fixer ses lignes.
@@ -378,9 +394,9 @@ begin
   where id = p_dossier;
   delete from app_e08c374bc4_codage_lignes where dossier_id = p_dossier;
   insert into app_e08c374bc4_codage_lignes
-    (dossier_id, numero_ligne, designation, quantite, valeur_fob, poids_brut, poids_net, origine, ligne_rfcv)
+    (dossier_id, numero_ligne, designation, quantite, valeur_fob, poids_brut, poids_net, origine, ligne_rfcv, fob_rfcv)
   select p_dossier, n, l->>'designation', (l->>'quantite')::numeric, (l->>'valeur_fob')::numeric,
-         (l->>'poids_brut')::numeric, (l->>'poids_net')::numeric, l->>'origine', (l->>'ligne_rfcv')::integer
+         (l->>'poids_brut')::numeric, (l->>'poids_net')::numeric, l->>'origine', (l->>'ligne_rfcv')::integer, (l->>'fob_rfcv')::numeric
   from jsonb_array_elements(p_lignes) with ordinality as t(l, n);
   get diagnostics v_n = row_count;
   return v_n;

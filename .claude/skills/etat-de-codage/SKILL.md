@@ -28,8 +28,10 @@ Les consignes de lecture (`CONSIGNE_EXTRACTION`) et de classement (`CONSIGNE_CLA
 - **La ligne du RFCV commande.** Deux lignes du RFCV ne se réunissent jamais, même sous un seul code. Dans une ligne, même code et même origine se regroupent ; sinon la ligne s'éclate (1.1, 1.2…) et chaque sous-ligne se calcule avec ses propres valeurs. La base le fait seule (`codage_grouper`) : ne rien regrouper à la main dans les articles.
 - **La valeur du RFCV est définitive** (la DARRV peut redresser la facture). Sans RFCV, la valeur de la facture n'est que provisoire.
 - Mise à FOB seulement si la facture est en EXW et qu'il n'y a pas de RFCV : inscrire les frais de départ dans `frais_fob`, ne jamais les inventer.
-- Fret et assurance : inscrire ce que chaque pièce écrit (`fret_facture`, `fret_transport`, `assurance_facture`, `assurance_locale`…). La base retient le plus élevé ; ne pas écrire `fret_total` ni `assurance_total`.
-- Le code écrit au RFCV est un indice, pas une preuve.
+- Fret et assurance : inscrire ce que chaque pièce écrit (`fret_facture`, `fret_transport`, `assurance_facture`, `assurance_locale`…). La base choisit le montant retenu ; ne pas écrire `fret_total` ni `assurance_total`.
+- Les lignes du RFCV sont celles de son résumé au SYDAM : réunir ses articles par code SH attesté, dans l'ordre d'apparition des codes. L'origine n'y change rien, elle éclate ensuite. `fob_rfcv` porte la valeur attestée de chaque article (jamais la « valeur taxable »).
+- Fret et assurance attestés au RFCV sont définitifs ; le plus élevé ne se cherche qu'avant lui.
+- Le code attesté au RFCV est le point de départ ; s'en écarter demande une raison tirée des textes.
 - Un code absent de la base ne s'écrit pas : laisser vide et nommer la position à consulter.
 - Le taux vient de la base, jamais de Claude.
 - Ne jamais cocher la confirmation (`hs_code_valide_par_humain`) : elle appartient au déclarant, dans l'application.

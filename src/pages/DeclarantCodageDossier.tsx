@@ -905,7 +905,7 @@ export default function DeclarantCodageDossier() {
           <div className="rounded-lg border p-3">
             <h3 className="text-sm font-semibold">Fret</h3>
             <p className="text-sm text-muted-foreground">
-              {parAvion ? 'Fret aérien : le montant le plus élevé est retenu.' : 'Celui payé au fournisseur, à défaut celui du transporteur.'}
+              {d.fret_rfcv !== null ? 'Le fret attesté au RFCV est définitif.' : parAvion ? 'Fret aérien : le montant le plus élevé est retenu.' : 'Celui payé au fournisseur, à défaut celui du transporteur.'}
             </p>
             <div className="mt-2 grid items-end gap-4 sm:grid-cols-2">
               {champDossier('fret_facture', `Fret de la facture (${d.devise})`, true)}
@@ -916,7 +916,9 @@ export default function DeclarantCodageDossier() {
           </div>
           <div className="rounded-lg border p-3">
             <h3 className="text-sm font-semibold">Assurance</h3>
-            <p className="text-sm text-muted-foreground">Le montant le plus élevé est retenu.</p>
+            <p className="text-sm text-muted-foreground">
+              {d.assurance_rfcv !== null ? 'L’assurance attestée au RFCV est définitive.' : 'Le montant le plus élevé est retenu.'}
+            </p>
             <div className="mt-2 grid items-end gap-4 sm:grid-cols-2">
               {champDossier('assurance_facture', `Assurance du fournisseur (${d.devise})`, true)}
               {champDossier('assurance_locale', 'Assurance locale (XOF)', true)}
@@ -957,7 +959,7 @@ export default function DeclarantCodageDossier() {
           <p className="mt-1 text-sm text-muted-foreground">
             {lignes.length} article(s), {groupes.length} ligne(s).{' '}
             {d.rfcv_lignes.length > 0 || lignes.some((l) => l.ligne_rfcv !== null)
-              ? 'Chaque ligne du RFCV reste à part. Elle s’éclate (1.1, 1.2…) si ses articles n’ont pas le même code ou la même origine.'
+              ? 'Les articles de même code au RFCV font une ligne, comme au SYDAM. Elle s’éclate (1.1, 1.2…) si ses articles n’ont pas le même code ou la même origine.'
               : 'Même code et même origine : une seule ligne. Avec le RFCV, ce sont ses lignes qui comptent.'}
           </p>
           {provisoire && !lecture && (

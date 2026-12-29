@@ -216,6 +216,11 @@ update app_e08c374bc4_codage_lignes set valeur_fob = (array[1, 1, 1])[numero_lig
 reset role;
 select pg_temp.verifie(pg_temp.fobs() = '1.1=33.33/rfcv 1.2=33.34/rfcv 1.3=33.33/rfcv', 'les sous-lignes retombent au centime sur le RFCV');
 
+-- La valeur attestée de chaque article l'emporte sur les proportions de facture.
+update app_e08c374bc4_codage_lignes set fob_rfcv = (array[50, 30, 20])[numero_ligne] where dossier_id = (select id from g);
+select pg_temp.verifie(pg_temp.fobs() = '1.1=50/rfcv 1.2=30/rfcv 1.3=20/rfcv', 'éclatée, chaque sous-ligne garde la valeur attestée de ses articles');
+update app_e08c374bc4_codage_lignes set fob_rfcv = null where dossier_id = (select id from g);
+
 -- Faisabilité : facture en EXW, sans RFCV.
 update app_e08c374bc4_codage_dossiers set rfcv_lignes = '[]' where id = (select id from g);
 update app_e08c374bc4_codage_lignes set valeur_fob = (array[2000, 3000, 5000])[numero_ligne], ligne_rfcv = null where dossier_id = (select id from g);
@@ -234,6 +239,9 @@ update app_e08c374bc4_codage_dossiers set fret_facture = 2000, assurance_locale 
 select pg_temp.verifie(pg_temp.retenus() = '2000/70000', 'dans l''autre sens aussi');
 update app_e08c374bc4_codage_dossiers set fret_total = 1 where id = (select id from g);
 select pg_temp.verifie(pg_temp.retenus() = '2000/70000', 'le montant retenu ne se force pas');
+update app_e08c374bc4_codage_dossiers set fret_rfcv = 1900, assurance_rfcv = 10 where id = (select id from g);
+select pg_temp.verifie(pg_temp.retenus() = '1900/6559', 'fret et assurance attestés au RFCV : définitifs, même moins élevés');
+update app_e08c374bc4_codage_dossiers set fret_rfcv = null, assurance_rfcv = null where id = (select id from g);
 update app_e08c374bc4_codage_dossiers set entete = '{"transport_mode":"1"}', fret_facture = 1500 where id = (select id from g);
 select pg_temp.verifie(pg_temp.retenus() = '1500/70000', 'bateau : le fret payé au fournisseur, sans comparaison');
 update app_e08c374bc4_codage_dossiers set devise = 'USD' where id = (select id from g);

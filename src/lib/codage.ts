@@ -205,6 +205,8 @@ export interface LigneCodage {
   origine: string | null;
   /** La ligne du RFCV qui contient l'article. */
   ligne_rfcv: number | null;
+  /** La valeur attestée au RFCV pour cet article, si elle y figure. */
+  fob_rfcv: number | null;
   hs_code: string | null;
   libelle_sh: string | null;
   taux_dd: number | null;
@@ -285,10 +287,10 @@ type BaseFob = Pick<DossierCodage, 'poids_lignes' | 'rfcv_lignes' | 'devise' | '
 
 /**
  * Le FOB retenu pour chaque groupe. La valeur du RFCV est définitive ; éclatée,
- * elle suit les proportions de la facture. Sans RFCV, l'EXW reçoit ses frais.
+ * elle suit les valeurs attestées de ses articles, à défaut la facture. Sans RFCV, l'EXW reçoit ses frais.
  * On arrondit le cumul, pas les parts : la somme retombe sur le total.
  */
-function valoriser(d: BaseFob, groupes: { ligne: number | null; facture: number | null }[]) {
+function valoriser(d: BaseFob, groupes: { ligne: number | null; facture: number | null; atteste: number | null }[]) {
   const partager = (total: number, parts: number[]) => {
     const somme = parts.reduce((s, p) => s + p, 0);
     if (somme <= 0) return parts.map(() => null);
@@ -310,10 +312,12 @@ function valoriser(d: BaseFob, groupes: { ligne: number | null; facture: number 
       if (r.devise !== d.devise) return { valeur_fob: null, source_fob };
       const soeurs = groupes.flatMap((x, k) => (x.ligne === g.ligne ? [k] : []));
       if (soeurs.length === 1) return { valeur_fob: r.valeur_fob, source_fob };
-      const somme = totalOuRien(soeurs.map((k) => factures[k]));
+      const attestes = soeurs.map((k) => groupes[k].atteste);
+      const parts = attestes.some((v) => v === null) ? soeurs.map((k) => factures[k]) : attestes;
+      const somme = totalOuRien(parts);
       if (somme === null) return { valeur_fob: null, source_fob };
-      if (somme === r.valeur_fob) return { valeur_fob: g.facture, source_fob };
-      return { valeur_fob: partager(r.valeur_fob, soeurs.map((k) => factures[k]!))[soeurs.indexOf(i)], source_fob };
+      if (somme === r.valeur_fob) return { valeur_fob: parts[soeurs.indexOf(i)], source_fob };
+      return { valeur_fob: partager(r.valeur_fob, parts as number[])[soeurs.indexOf(i)], source_fob };
     }
     return estExw(d) ? { valeur_fob: majores?.[i] ?? null, source_fob: 'mise_a_fob' } : { valeur_fob: g.facture, source_fob: 'facture' };
   });
@@ -347,7 +351,11 @@ export function grouper(d: BaseFob, lignes: LigneCodage[]): GroupeCodage[] {
   );
   const compte = new Map<number, number>();
   const valeurs = valoriser(
-    d, groupes.map(({ articles }) => ({ ligne: articles[0].ligne_rfcv, facture: totalOuRien(articles.map((a) => a.valeur_fob)) })),
+    d, groupes.map(({ articles }) => ({
+      ligne: articles[0].ligne_rfcv,
+      facture: totalOuRien(articles.map((a) => a.valeur_fob)),
+      atteste: totalOuRien(articles.map((a) => a.fob_rfcv ?? null)),
+    })),
   );
   return groupes.map(({ cle, articles }, i) => {
     const [premier] = articles;
@@ -449,7 +457,7 @@ export function manquesAuCalcul(d: DossierCodage, lignes: LigneCodage[]) {
 
 /** Ordre de la fiche — le même que celui de la liquidation en base. */
 export const COLONNES_LIGNES =
-  'id, dossier_id, numero_ligne, designation, quantite, valeur_fob, poids_brut, poids_net, origine, ligne_rfcv, hs_code, libelle_sh, taux_dd, code_en_base, statut_tec, confiance, justification, justification_detaillee, proposition_ia, hs_code_valide_par_humain';
+  'id, dossier_id, numero_ligne, designation, quantite, valeur_fob, poids_brut, poids_net, origine, ligne_rfcv, fob_rfcv, hs_code, libelle_sh, taux_dd, code_en_base, statut_tec, confiance, justification, justification_detaillee, proposition_ia, hs_code_valide_par_humain';
 
 /** Le code retenu n'est plus celui que le modèle avait justifié. */
 export const codeCorrige = (l: LigneCodage) =>
