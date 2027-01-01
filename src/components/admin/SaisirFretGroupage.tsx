@@ -98,11 +98,16 @@ export default function SaisirFretGroupage({ commande, onEnregistre }: Props) {
       return;
     }
 
-    await supabase.from(HISTORIQUE_COMMANDE_GP_TABLE).insert({
+    /* Le client lit cet historique : on y met le montant, jamais le nom du
+     * transporteur, qui reste dans la table réservée à l'administration. */
+    const { error: erreurHistorique } = await supabase.from(HISTORIQUE_COMMANDE_GP_TABLE).insert({
       commande_id: commande.id,
       statut: 'en_attente_paiement',
-      commentaire: `Fret maritime ${montantNombre.toLocaleString('fr-FR')} FCFA — ${transporteur.trim()}`,
+      commentaire_admin: `Transport maritime : ${montantNombre.toLocaleString('fr-FR')} FCFA`,
     });
+    if (erreurHistorique) {
+      toast.warning("Fret appliqué, mais l'historique de la commande n'a pas pu être mis à jour.");
+    }
 
     toast.success('Fret enregistré. La facture du client est désormais complète.');
     setBusy(false);

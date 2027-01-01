@@ -122,6 +122,8 @@ export default function AssistantDeclarant() {
     return null;
   }
 
+  const sansBarre = pathname.startsWith('/admin') || pathname.startsWith('/boutique/commande');
+
   const envoyer = async () => {
     const texte = message.trim();
     if (texte.length < 2 || envoi) return;
@@ -208,7 +210,10 @@ export default function AssistantDeclarant() {
         aria-label="Ouvrir Le Déclarant — maintenez pour le déplacer"
         title="Maintenez pour déplacer"
         className={
-          'fixed right-4 z-40 flex touch-none items-center gap-2 ' +
+          /* Sur téléphone, Le Déclarant vit dans la barre du bas — sauf là où
+             cette barre s'efface. */
+          (sansBarre ? 'flex ' : 'hidden md:flex ') +
+          'fixed right-4 z-40 touch-none items-center gap-2 ' +
           'rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lg ' +
           'hover:brightness-95 ' +
           /* Pas de transition pendant le geste : elle ferait traîner le bouton
@@ -225,7 +230,7 @@ export default function AssistantDeclarant() {
   return (
     <div
       style={{
-        bottom: 'calc(0.5rem + env(safe-area-inset-bottom) + var(--hauteur-bandeau, 0px))',
+        bottom: 'calc(0.5rem + env(safe-area-inset-bottom) + var(--hauteur-bandeau, 0px) + var(--hauteur-barre, 0px))',
       }}
       className="fixed inset-x-2 z-40 flex max-h-[85vh] flex-col overflow-hidden rounded-lg border bg-card shadow-2xl sm:inset-x-auto sm:right-4 sm:w-[26rem]"
     >

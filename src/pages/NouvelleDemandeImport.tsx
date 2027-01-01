@@ -2,7 +2,8 @@ import { useMemo, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PublicHeaderImport from '@/components/PublicHeaderImport';
 import SiteFooter from '@/components/SiteFooter';
-import ImageOuverture from '@/components/ImageOuverture';
+import LaSuite from '@/components/LaSuite';
+import OuverturePage from '@/components/OuverturePage';
 import { useAuth } from '@/hooks/useAuth';
 import {
   supabase,
@@ -35,6 +36,13 @@ type DocumentAJoindre = { file: File; type: TypeDocumentImport };
 
 const selectClassName =
   'flex h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm';
+
+const SUITE = [
+  { titre: 'Nous étudions votre demande', texte: 'Vous recevez une référence tout de suite, pour suivre le dossier.' },
+  { titre: 'Vous recevez un devis complet', texte: 'Marchandise, transport, assurance, douane et transit local, poste par poste.' },
+  { titre: 'Vous décidez', texte: 'Rien n’est acheté ni expédié avant votre accord.' },
+  { titre: 'Nous livrons', texte: 'Vous suivez chaque étape depuis « Mes demandes ».' },
+];
 
 export default function NouvelleDemandeImport() {
   useReferencement(PAGES["/import"]);
@@ -234,32 +242,12 @@ export default function NouvelleDemandeImport() {
   return (
     <div className="min-h-screen bg-background">
       <PublicHeaderImport />
-      {/* Une bande d'ouverture, pas un grand format : cette page est un
-          formulaire, la photographie situe le service sans repousser le premier
-          champ sous la ligne de flottaison. */}
-      <section className="relative flex h-36 items-end overflow-hidden bg-foreground sm:h-44">
-        <ImageOuverture
-          src="/visuels/port-import-abidjan.jpg"
-          alt=""
-          largeur={1168}
-          hauteur={784}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-70"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/70 to-foreground/20" />
-        <div className="relative mx-auto w-full max-w-screen-md px-4 pb-4 sm:px-6">
-          <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary-emphasis">
-            MayLary Group Import — Abidjan
-          </p>
-        </div>
-      </section>
-      <main className="entree-page mx-auto max-w-screen-md px-4 py-8 sm:px-6">
-        <h1 className="font-display text-2xl font-bold text-foreground">Faire une demande d'import</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Décrivez ce que vous voulez acheter à l'étranger — nous nous occupons de l'achat, du fret,
-          de la douane et de la livraison chez vous.
-        </p>
-
-        <div className="mt-6 space-y-5">
+      <OuverturePage image="/visuels/port-import-abidjan.jpg" titre="Faire une demande d’import">
+        Décrivez ce que vous voulez acheter à l’étranger. Nous nous occupons de l’achat, du transport,
+        de la douane et de la livraison chez vous.
+      </OuverturePage>
+      <main className="entree-page mx-auto grid max-w-screen-xl gap-12 px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-16">
+        <div className="space-y-5 rounded-xl bg-card p-4 shadow-[0_1px_3px_oklch(0.19_0.02_250/0.1)] sm:p-8">
           <div className="space-y-1.5">
             <Label htmlFor="description-produit">Produit recherché *</Label>
             <Textarea
@@ -528,6 +516,7 @@ export default function NouvelleDemandeImport() {
             Envoyer ma demande d'import
           </Button>
         </div>
+        <LaSuite etapes={SUITE} />
       </main>
       <SiteFooter />
     </div>

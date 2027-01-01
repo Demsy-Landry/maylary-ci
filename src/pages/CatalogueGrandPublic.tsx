@@ -13,16 +13,16 @@ import {
   type Produit,
 } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Search, ImageOff, ShoppingCart, PackageSearch } from 'lucide-react';
+import { ImageOff, ShoppingCart, PackageSearch, SlidersHorizontal } from 'lucide-react';
 import SectorIllustration, { guessSector } from '@/components/illustrations/SectorIllustration';
 import OrigineProduitBadge from '@/components/OrigineProduitBadge';
 import { ouvrirLeDeclarant } from '@/components/AssistantDeclarant';
 import { useCartGP } from '@/hooks/useCartGP';
 import { cn } from '@/lib/utils';
 import { photo, LARGEUR } from '@/lib/photo';
+import { envolerVersPanier, preparerEnvol } from '@/lib/envol';
 import { toast } from 'sonner';
 import { useReferencement } from '@/hooks/useReferencement';
 import { PAGES } from '@/lib/referencement-pages';
@@ -38,7 +38,7 @@ export default function CatalogueGrandPublic() {
   // On charge une page, puis « Voir plus » va chercher la suivante.
   const PAGE = 48;
 
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const [categories, setCategories] = useState<CategorieGP[]>([]);
   const [produits, setProduits] = useState<Produit[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,9 +51,16 @@ export default function CatalogueGrandPublic() {
   const [rechercheEnCours, setRechercheEnCours] = useState(false);
 
   useEffect(() => {
-    const q = searchParams.get('q');
-    if (q !== null) setSearch(q);
+    // L'en-tête est la seule recherche : effacée là-haut, elle l'est ici aussi.
+    setSearch(searchParams.get('q') ?? '');
   }, [searchParams]);
+
+  // La fiche article arrive pendant que l'on regarde la grille : au premier clic
+  // elle est déjà là, et la photo peut s'envoler sans attendre.
+  useEffect(() => {
+    const minuterie = setTimeout(() => void import('@/pages/ProduitDetailGP').catch(() => {}), 1500);
+    return () => clearTimeout(minuterie);
+  }, []);
 
   // Les grilles de gros sont chargées SEULEMENT pour les produits réellement
   // affichés — jamais toutes les grilles du catalogue. On les rattache à leur
@@ -167,7 +174,7 @@ export default function CatalogueGrandPublic() {
   const searchResults = resultatsRecherche ?? [];
 
   const filtres: { valeur: FiltreOrigine; libelle: string }[] = [
-    { valeur: 'tous', libelle: 'Tous les produits' },
+    { valeur: 'tous', libelle: 'Tous' },
     { valeur: 'local', libelle: ORIGINE_PRODUIT_LABELS.local },
     { valeur: 'import_international', libelle: ORIGINE_PRODUIT_LABELS.import_international },
   ];
@@ -175,52 +182,77 @@ export default function CatalogueGrandPublic() {
   return (
     <div className="min-h-screen bg-background">
       <PublicHeaderGP />
-      <main className="entree-page mx-auto max-w-[1600px] px-4 py-8 sm:px-6">
-        <div className="mb-6">
-          <h1 className="trait-anime text-2xl font-bold text-foreground">Boutique MayLary Group</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Des produits tendance, livrés chez vous. Parcourez les catégories ou recherchez directement.
-          </p>
-          <div className="relative mt-4 max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setSearchParams(e.target.value ? { q: e.target.value } : {}, { replace: true });
-              }}
-              placeholder="Rechercher un produit (ex: montre, sac, écouteurs...)"
-              className="pl-9"
-            />
-          </div>
+      <main className="entree-page mx-auto max-w-[1600px] px-4 pb-10 pt-4 sm:px-6 sm:pt-5">
+        {/* LES ARTICLES DÈS LE PREMIER ÉCRAN.
+            Titre, paragraphe, deuxième barre de recherche, filtres, note, puis
+            trois rangées de pastilles : sur ordinateur comme sur téléphone, on
+            entrait dans la boutique sans voir un seul produit. La recherche vit
+            déjà dans l'en-tête, qui reste à l'écran ; les rayons tiennent sur
+            une ligne qui défile ; le titre et les filtres partagent la leur. */}
+        <nav aria-label="Rayons" className="rail -mx-4 gap-1 px-4 pb-4 sm:-mx-6 sm:px-6">
+          {categories.map((c) => {
+            const image = c.image_url ?? produits.find((p) => p.categorie_gp_id === c.id)?.photos?.[0];
+            return (
+              <Link
+                key={c.id}
+                to={`/boutique/categorie/${c.id}`}
+                className="group flex w-[5.4rem] flex-col items-center gap-2 rounded-lg py-1.5 text-center sm:w-[6.4rem]"
+              >
+                <span className="cadre-zoom block h-16 w-16 rounded-full bg-primary/15 ring-2 ring-transparent ring-offset-2 ring-offset-background transition-shadow group-hover:ring-primary sm:h-[4.5rem] sm:w-[4.5rem]">
+                  {image ? (
+                    <img
+                      src={photo(image, LARGEUR.vignette)}
+                      alt=""
+                      className="h-full w-full object-cover"
+                      decoding="async"
+                    />
+                  ) : (
+                    <SectorIllustration sector={guessSector(c.nom)} className="h-full w-full p-3" />
+                  )}
+                </span>
+                <span className="text-xs font-medium leading-tight text-foreground group-hover:text-primary-emphasis">
+                  {c.nom}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            {search.trim() ? `« ${search.trim()} »` : 'La boutique'}
+          </h1>
+          <div className="rail max-w-full gap-1 rounded-full bg-muted p-1" role="group" aria-label="Provenance">
             {filtres.map((f) => (
               <button
                 key={f.valeur}
                 type="button"
+                aria-pressed={filtreOrigine === f.valeur}
                 onClick={() => setFiltreOrigine(f.valeur)}
                 className={cn(
-                  'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                  'whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-all',
                   filtreOrigine === f.valeur
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'bg-card text-muted-foreground hover:border-primary hover:text-foreground',
+                    ? 'bg-foreground text-background shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 {f.libelle}
               </button>
             ))}
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Les articles « Import sur commande » sont commandés à l'étranger pour vous : le prix est
-            négocié à la source, le délai de livraison est plus long qu'un article déjà en stock local.
-          </p>
         </div>
+        {/* L'explication n'apparaît que sous le filtre qu'elle explique. */}
+        {filtreOrigine === 'import_international' && (
+          <p className="mb-4 max-w-prose text-sm text-muted-foreground">
+            Ces articles sont commandés à l’étranger pour vous : le prix est négocié à la source, et
+            la livraison prend plus de temps qu’un article déjà en stock local.
+          </p>
+        )}
 
         {loading ? (
-          <div className="cascade grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-32 w-full" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+            {Array.from({ length: 12 }, (_, i) => (
+              <Skeleton key={i} className="aspect-[3/4] w-full" />
             ))}
           </div>
         ) : search.trim() ? (
@@ -228,7 +260,7 @@ export default function CatalogueGrandPublic() {
             <p className="mb-3 text-sm text-muted-foreground">
               {rechercheEnCours && resultatsRecherche === null
                 ? 'Recherche…'
-                : `${searchResults.length} résultat(s) pour « ${search} »`}
+                : `${searchResults.length} article${searchResults.length > 1 ? 's' : ''}`}
             </p>
             {rechercheEnCours && resultatsRecherche === null ? (
               <div className="cascade grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
@@ -278,49 +310,8 @@ export default function CatalogueGrandPublic() {
           </div>
         ) : (
           <>
-            <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0">
-              {categories.map((c) => (
-                <Link
-                  key={c.id}
-                  to={`/boutique/categorie/${c.id}`}
-                  className="group flex shrink-0 items-center gap-2 rounded-full border bg-card py-1.5 pl-1.5 pr-4 transition-colors hover:border-primary"
-                >
-                  <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-primary/10">
-                    {c.image_url ? (
-                      <img
-                        src={photo(c.image_url, LARGEUR.vignette)}
-                        alt=""
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    ) : (
-                      <SectorIllustration sector={guessSector(c.nom)} className="h-full w-full p-1" />
-                    )}
-                  </div>
-                  <span className="whitespace-nowrap text-sm font-medium text-foreground group-hover:text-primary-emphasis">
-                    {c.nom}
-                  </span>
-                </Link>
-              ))}
-              {categories.length === 0 && (
-                <p className="col-span-full rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
-                  La boutique est en cours de préparation, revenez bientôt.
-                </p>
-              )}
-            </div>
-
             {produits.length > 0 ? (
-              <div className="mt-6">
-                <h2 className="mb-4 text-lg font-semibold text-foreground">
-                  {filtreOrigine === 'tous'
-                    ? 'Tous les produits'
-                    : ORIGINE_PRODUIT_LABELS[filtreOrigine]}
-                  <span className="ml-2 text-sm font-normal text-muted-foreground">
-                    ({produits.length}
-                    {aPlus ? '+' : ''})
-                  </span>
-                </h2>
+              <div>
                 <div className="cascade grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
                   {produits.map((p) => (
                     <ProductCardGP key={p.id} produit={p} />
@@ -347,30 +338,45 @@ export default function CatalogueGrandPublic() {
 
         {/* Le catalogue ne pourra jamais tout contenir : plutôt que de laisser
             repartir un client bredouille, on lui ouvre une porte. */}
-        <section className="carte-reactive mt-10 rounded-lg border border-primary/30 bg-primary/5 p-5 text-center">
-          <h2 className="text-lg font-semibold text-foreground">
-            Vous ne trouvez pas ce que vous cherchez ?
-          </h2>
-          <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">
-            Décrivez-nous l'article : nous le cherchons chez nos fournisseurs et vous annonçons un
-            prix ferme, transport et assurance compris. Vous décidez ensuite.
-          </p>
-          <Button asChild className="mt-4">
-            <Link to="/boutique/sourcing">Demander un article</Link>
-          </Button>
+        <section
+          className="relative mt-14 overflow-hidden rounded-xl bg-foreground text-white"
+          data-revele
+        >
+          <img
+            src="/visuels/sourcing-entrepot.webp"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover opacity-45"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-foreground via-foreground/80 to-foreground/20" />
+          <div className="relative max-w-2xl px-5 py-10 sm:px-10 sm:py-14">
+            <h2 className="font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
+              Pas en boutique ? On va le chercher.
+            </h2>
+            <p className="mt-3 leading-relaxed text-white/85">
+              Décrivez-nous l’article : nous le cherchons chez nos fournisseurs et vous annonçons un
+              prix ferme, transport et assurance compris. Vous décidez ensuite.
+            </p>
+            <Button asChild size="lg" className="mt-6">
+              <Link to="/boutique/sourcing">Demander un article</Link>
+            </Button>
+          </div>
         </section>
 
         {/* La marketplace ne se remplit que si les entreprises savent qu'elle
             existe, et ce qu'elle leur coûte. */}
-        <section className="carte-reactive mt-4 rounded-lg border bg-card p-5 text-center">
-          <h2 className="text-lg font-semibold text-foreground">
-            Vous êtes une entreprise ivoirienne ?
-          </h2>
-          <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">
-            Vendez vos produits sur MayLary Group. L'inscription et la publication de votre catalogue sont
-            gratuites — nous ne prenons une commission que sur les ventes que nous vous apportons.
-          </p>
-          <Button asChild variant="outline" className="mt-4">
+        <section className="mt-10 flex flex-wrap items-center justify-between gap-5 border-t pt-8">
+          <div className="max-w-xl">
+            <h2 className="font-display text-xl font-bold text-foreground">
+              Vous êtes une entreprise ivoirienne ?
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+              Vendez ici. L’inscription et la publication de votre catalogue sont gratuites : nous ne
+              prenons une commission que sur les ventes que nous vous apportons.
+            </p>
+          </div>
+          <Button asChild variant="outline">
             <Link to="/vendre">Ouvrir ma boutique</Link>
           </Button>
         </section>
@@ -385,7 +391,7 @@ export function ProductCardGP({ produit }: { produit: Produit }) {
   const [imgError, setImgError] = useState(false);
   const enRupture = produit.stock_disponible === 'rupture';
 
-  const handleQuickAdd = (e: MouseEvent) => {
+  const handleQuickAdd = (e: MouseEvent<HTMLButtonElement>) => {
     /* UN ARTICLE À DÉCLINER NE S'AJOUTE PAS DEPUIS LA LISTE.
        Sans taille ni couleur, la commande partirait au fournisseur avec la
        première déclinaison venue — c'est exactement le défaut qu'on corrige.
@@ -408,23 +414,27 @@ export function ProductCardGP({ produit }: { produit: Produit }) {
       },
       quantite,
     );
+    envolerVersPanier(e.currentTarget.closest('a')?.querySelector('img'));
     toast.success(
       quantite > 1 ? `Lot de ${quantite} ajouté à votre panier.` : 'Ajouté à votre panier.',
     );
   };
 
+  const dernierPalier = (produit.paliers?.length ?? 0) > 1 ? produit.paliers!.at(-1)! : null;
+
   return (
     <Link
       to={`/boutique/produit/${produit.id}`}
-      className="carte-reactive reflet groupe-zoom group flex flex-col overflow-hidden rounded-lg border bg-card hover:border-primary/40"
+      onClick={(e) => preparerEnvol(e.currentTarget, produit.id)}
+      className="carte-reactive groupe-zoom group relative flex flex-col overflow-hidden rounded-lg bg-card shadow-[0_1px_2px_oklch(0.19_0.02_250/0.1)]"
     >
-      <div className="cadre-zoom aspect-square w-full bg-white p-2">
+      <div className="cadre-zoom relative aspect-square w-full bg-white p-2">
         {produit.photos?.[0] && !imgError ? (
           <img
             src={photo(produit.photos[0], LARGEUR.carte)}
             alt={produit.nom}
             onError={() => setImgError(true)}
-            className="h-full w-full object-contain"
+            className={`h-full w-full object-contain ${enRupture ? 'opacity-45' : ''}`}
             /* Un rayon affiche quarante-huit cartes. Sans cela, quarante-huit
              * photos partent en même temps et se disputent la ligne avec le
              * reste de la page. Le navigateur charge quand même tout de suite
@@ -437,40 +447,54 @@ export function ProductCardGP({ produit }: { produit: Produit }) {
             <ImageOff className="h-6 w-6 text-muted-foreground" />
           </div>
         )}
-      </div>
-      <div className="flex flex-1 flex-col p-3">
-        {produit.origine && <OrigineProduitBadge origine={produit.origine} taille="compacte" className="mb-1.5" />}
-        <p className="line-clamp-2 text-sm text-foreground">{produit.nom}</p>
-        <div className="mt-1 flex items-center gap-2">
-          <span className="text-base font-bold text-foreground">
-            {produit.prix_unitaire_fcfa.toLocaleString('fr-FR')}
-          </span>
-          <span className="text-xs text-muted-foreground">FCFA</span>
-        </div>
-        {produit.quantite_minimum > 1 && (
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            Par lot de {produit.quantite_minimum}
-          </p>
-        )}
-        {(produit.paliers?.length ?? 0) > 1 && (
-          <p className="mt-1 text-[11px] font-medium text-emerald-600">
-            Dès {produit.paliers!.at(-1)!.quantite_min} pièces :{' '}
-            {produit.paliers!.at(-1)!.prix_unitaire_fcfa.toLocaleString('fr-FR')} FCFA
-          </p>
-        )}
         {enRupture && (
-          <Badge variant="destructive" className="mt-1 w-fit text-[10px]">
+          <Badge variant="destructive" className="absolute left-2 top-2 text-[11px]">
             Rupture
           </Badge>
         )}
-        <div className="mt-auto pt-2">
+      </div>
+      <div className="flex flex-1 flex-col p-3">
+        <p className="line-clamp-2 text-sm leading-snug text-foreground">{produit.nom}</p>
+        {produit.origine && (
+          <OrigineProduitBadge origine={produit.origine} taille="compacte" className="mt-1.5" />
+        )}
+        <div className="mt-auto flex items-end justify-between gap-2 pt-2.5">
+          <div className="min-w-0">
+            <p className="whitespace-nowrap font-display text-lg font-bold leading-none tabular-nums text-foreground sm:text-xl">
+              {produit.prix_unitaire_fcfa.toLocaleString('fr-FR')}
+              <span className="ml-1 font-sans text-[11px] font-normal text-muted-foreground">FCFA</span>
+            </p>
+            {/* Une seule ligne d'appoint : le lot s'il y en a un, sinon le gros. */}
+            {(produit.quantite_minimum > 1 || dernierPalier) && (
+              <p className="mt-1.5 text-[11px] leading-tight text-muted-foreground">
+                {produit.quantite_minimum > 1 && <>Par lot de {produit.quantite_minimum}</>}
+                {produit.quantite_minimum > 1 && dernierPalier && <br />}
+                {dernierPalier && (
+                  <span className="font-medium text-emerald-700">
+                    {dernierPalier.prix_unitaire_fcfa.toLocaleString('fr-FR')} dès{' '}
+                    {dernierPalier.quantite_min} pièces
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
           <button
+            type="button"
             onClick={handleQuickAdd}
             disabled={enRupture}
-            className="flex w-full items-center justify-center gap-1.5 rounded-md bg-primary py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-emphasis disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label={
+              produit.choix_requis
+                ? `Choisir la taille ou la couleur : ${produit.nom}`
+                : `Ajouter au panier : ${produit.nom}`
+            }
+            title={produit.choix_requis ? 'Choisir une déclinaison' : 'Ajouter au panier'}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-110 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <ShoppingCart className="h-3.5 w-3.5" />
-            Ajouter au panier
+            {produit.choix_requis ? (
+              <SlidersHorizontal className="h-[1.1rem] w-[1.1rem]" aria-hidden />
+            ) : (
+              <ShoppingCart className="h-[1.1rem] w-[1.1rem]" aria-hidden />
+            )}
           </button>
         </div>
       </div>

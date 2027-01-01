@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   supabase,
   STORAGE_PUBLIC_URL,
@@ -15,11 +15,16 @@ import SiteFooter from '@/components/SiteFooter';
 import SystemeIntelligent from '@/components/SystemeIntelligent';
 import ImageOuverture from '@/components/ImageOuverture';
 import MenuServices from '@/components/MenuServices';
+import TableauArticles from '@/components/TableauArticles';
+import TraverseeMarchandise from '@/components/TraverseeMarchandise';
+import { photo as photoReduite, LARGEUR } from '@/lib/photo';
+import { preparerEnvol } from '@/lib/envol';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useReferencement } from '@/hooks/useReferencement';
 import { PAGES } from '@/lib/referencement-pages';
 import {
+  ArrowLeft,
   ArrowRight,
   ShieldCheck,
   Truck,
@@ -132,8 +137,10 @@ export default function Couverture() {
   useFondDeBarre('oklch(0.19 0.02 250)');
 
   const { user, isAdmin } = useAuth();
+  const navigate = useNavigate();
   const [produits, setProduits] = useState<Vitrine[] | null>(null);
   const [categories, setCategories] = useState<CategorieGP[]>([]);
+  const [photosDeRayon, setPhotosDeRayon] = useState<Map<string, string>>(new Map());
   const [recherche, setRecherche] = useState('');
   /* LES IMAGES QUI NE RÉPONDENT PAS.
      La vitrine n'avait aucun repli : une photo qui échoue laissait un cadre
@@ -172,13 +179,34 @@ export default function Couverture() {
         vitrineVariee(((p.data as Vitrine[]) ?? []).filter((x) => x.photos?.length), 12),
       );
       setCategories((c.data as CategorieGP[]) ?? []);
+      const parRayon = new Map<string, string>();
+      for (const x of (p.data as Vitrine[]) ?? [])
+        if (x.categorie_gp_id && x.photos?.[0] && !parRayon.has(x.categorie_gp_id))
+          parRayon.set(x.categorie_gp_id, x.photos[0]);
+      setPhotosDeRayon(parRayon);
     });
   }, []);
+
+  /* Le tableau tourne sur les mêmes articles que la vitrine, rayon après rayon. */
+  const tableau = useMemo(
+    () =>
+      (produits ?? []).map((p) => ({
+        id: p.id,
+        nom: p.nom,
+        prix: p.prix_unitaire_fcfa,
+        rayon: categories.find((c) => c.id === p.categorie_gp_id)?.nom ?? '',
+      })),
+    [produits, categories],
+  );
+
+  const rail = useRef<HTMLDivElement>(null);
+  const defiler = (sens: 1 | -1) =>
+    rail.current?.scrollBy({ left: sens * rail.current.clientWidth * 0.7, behavior: 'smooth' });
 
   const chercher = (e: React.FormEvent) => {
     e.preventDefault();
     const q = recherche.trim();
-    window.location.href = q ? `/boutique?q=${encodeURIComponent(q)}` : '/boutique';
+    void navigate(q ? `/boutique?q=${encodeURIComponent(q)}` : '/boutique');
   };
 
   return (
@@ -265,7 +293,7 @@ export default function Couverture() {
           pixels de section suivante montraient déjà le bas, et la
           photographie s'arrêtait avant le bord. Le premier écran d'un groupe
           se tient sur un écran entier, quel que soit l'écran. */}
-      <section className="relative flex min-h-[100svh] items-center overflow-hidden bg-foreground">
+      <section className="relative flex min-h-[100svh] flex-col justify-end overflow-hidden bg-foreground">
         {/* L'image d'ouverture est servie par le site, pas par le stockage
             distant : même origine, une connexion de moins à ouvrir, et elle
             arrive avant tout le reste. C'est le premier écran d'un groupe —
@@ -297,37 +325,25 @@ export default function Couverture() {
             photographie reprend les deux tiers droits de l'écran. */}
         <div className="absolute inset-0 bg-gradient-to-r from-foreground/95 via-foreground/75 to-foreground/20 sm:via-foreground/70 sm:via-45% sm:to-foreground/5" />
         <div className="absolute inset-0 bg-gradient-to-t from-foreground/60 via-transparent to-foreground/40 sm:from-foreground/45 sm:to-foreground/20" />
-        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background to-transparent" />
-
-        {/* Le bandeau flotte AU-DESSUS de cette ouverture : son dégagement de
-            6 rem lui suffisait tant qu'il mesurait sa seule hauteur. Sous une
-            encoche il gagne la hauteur de la barre système, et le logo venait
-            se poser sur la ligne « Aérien · Express ». Le dégagement suit
-            désormais l'encoche. */}
-        <div className="relative mx-auto w-full max-w-screen-xl px-4 py-24 pt-[calc(6rem+env(safe-area-inset-top))] sm:px-6">
+        {/* Le bandeau flotte AU-DESSUS de cette ouverture : le dégagement du haut
+            suit l'encoche, sinon le logo vient se poser sur le titre. */}
+        <div className="relative mx-auto flex w-full max-w-screen-xl flex-1 flex-col justify-between gap-8 px-4 pb-[calc(1.25rem+var(--hauteur-barre,0px))] pt-[calc(5.5rem+env(safe-area-inset-top))] sm:px-6 sm:pb-[4.75rem] sm:pt-28">
           {/* `rideau` plutôt que `data-revele` : ce bloc est déjà à l'écran
-              quand la page arrive. La révélation au défilement ne se
-              déclencherait donc sur rien de visible — il faut une entrée au
-              montage, échelonnée dans l'ordre de lecture. */}
-          <div className="rideau max-w-2xl">
-            <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.3em] text-primary-emphasis sm:text-xs">
-              Aérien · Express · Groupage — Abidjan
-            </p>
-            <h1 className="mt-5 font-display text-[2.6rem] font-extrabold leading-[0.98] tracking-tight text-white sm:text-7xl">
+              quand la page arrive. Il lui faut une entrée au montage,
+              échelonnée dans l'ordre de lecture. */}
+          <div className="rideau max-w-3xl">
+            <h1 className="font-display text-[2.7rem] font-extrabold leading-[0.98] tracking-tight text-white sm:text-7xl">
               Le monde produit.
-              <span className="mt-1 block bg-gradient-to-r from-primary via-amber-300 to-primary bg-clip-text text-transparent">
-                Nous vous l’apportons.
-              </span>
+              <span className="mt-1 block text-primary">Nous vous l’apportons.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
-              Transitaires de métier, commerçants par vocation. Nous achetons à la source,
-              groupons, dédouanons et livrons. Vous ne voyez qu’une chose : un prix, une
-              date, et votre marchandise devant vous.
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">
+              Nous achetons à la source, nous groupons, nous dédouanons et nous livrons partout en
+              Côte d’Ivoire.
             </p>
 
             {/* La recherche mène directement à la boutique : c'est le geste
                 naturel de quelqu'un qui arrive sur un site marchand. */}
-            <form onSubmit={chercher} className="mt-8 flex max-w-lg gap-2" role="search">
+            <form onSubmit={chercher} className="mt-6 flex max-w-lg gap-2" role="search">
               <label htmlFor="recherche-accueil" className="sr-only">
                 Rechercher un produit
               </label>
@@ -337,333 +353,226 @@ export default function Couverture() {
                   id="recherche-accueil"
                   value={recherche}
                   onChange={(e) => setRecherche(e.target.value)}
-                  placeholder="Réfrigérateur, perceuse, bureau…"
-                  className="h-12 w-full rounded-md border border-white/20 bg-white/95 pl-9 pr-3 text-base text-foreground shadow-lg outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary"
+                  placeholder="Montre, perceuse, sac…"
+                  className="h-12 w-full rounded-md bg-white pl-9 pr-3 text-base text-foreground shadow-lg outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary"
                 />
               </div>
               <Button type="submit" size="lg" className="h-12 shrink-0 text-base">
                 Chercher
               </Button>
             </form>
+          </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-white/75">
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-primary-emphasis" />
-                Payé, protégé
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Truck className="h-4 w-4 text-primary-emphasis" />
-                Livraison dans tout le pays
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Users className="h-4 w-4 text-primary-emphasis" />
-                Achat groupé à prix de gros
-              </span>
-            </div>
+          {/* La place du tableau est réservée avant que les articles n'arrivent :
+              sans cela, le titre remonterait d'un coup à leur arrivée. */}
+          <div className="min-h-[9.5rem] sm:min-h-[10.5rem] lg:min-h-[13rem]">
+            {tableau.length > 0 && <TableauArticles articles={tableau} />}
           </div>
         </div>
       </section>
 
-      {/* ---------- La vitrine : de vrais produits, de vrais prix ---------- */}
-      <section className="mx-auto max-w-screen-xl px-4 py-16 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="trait-anime font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Déjà en boutique
-            </h2>
-            <p className="mt-1.5 text-muted-foreground">
-              Prix rendus Abidjan, droits de douane compris. Rien à ajouter à l’arrivée.
-            </p>
-          </div>
-          <Button asChild variant="outline">
-            <Link to="/boutique">
-              Tout le catalogue
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
+      {/* ---------- Les rayons, puis les articles ---------- */}
+      <section className="mx-auto max-w-screen-xl px-4 pt-14 sm:px-6 sm:pt-20">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <h2 className="max-w-xl font-display text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl">
+            Entrez par le rayon qui vous intéresse
+          </h2>
+          <Link
+            to="/boutique"
+            className="group inline-flex items-center gap-1.5 font-semibold text-primary-emphasis"
+          >
+            Tout le catalogue
+            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+          </Link>
         </div>
 
-        {produits === null ? (
-          <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <Skeleton key={i} className="h-56 w-full" />
-            ))}
-          </div>
-        ) : produits.length === 0 ? (
-          <p className="mt-8 rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-            Le catalogue arrive. Écrivez-nous ce que vous cherchez, nous irons le chercher.
-          </p>
-        ) : (
-          <>
-            {/* TUILE À BANDEAU-LÉGENDE, à la manière des vitrines de marque.
-                L'image occupe toute la tuile et le texte se tient dans une
-                bande sous elle, séparée par un trait. C'est ce qui donne à une
-                grille son allure de rayon : ce sont les PHOTOS qui s'alignent,
-                pas des cartes bordées de gris.
-
-                La bordure du haut disparaît donc, et l'ombre porte le relief.
-                Une carte cernée d'un trait à chaque tuile fabrique un
-                quadrillage — l'œil compte les cases au lieu de regarder les
-                objets. */}
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-              {produits.map((p) => (
-                <Link
-                  key={p.id}
-                  to={`/boutique/produit/${p.id}`}
-                  className="groupe-zoom carte-reactive reflet block overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md"
-                >
-                  {/* `object-contain`, et non `object-cover` : un article se
-                      montre en entier. Recadrer au carré coupait les pieds
-                      d'un meuble et la moitié d'un réfrigérateur — sur un
-                      téléphone, où la vignette est deux fois plus petite,
-                      cela donnait des images qui ne ressemblaient à rien. */}
-                  <div className="cadre-zoom aspect-square bg-white p-3">
-                    {imagesCassees.has(p.photos![0]) ? (
-                      <div className="flex h-full w-full items-center justify-center rounded bg-muted">
-                        <PackageSearch className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
-                      </div>
-                    ) : (
-                      <img
-                        src={p.photos![0]}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        onError={() => marquerCassee(p.photos![0])}
-                        className="h-full w-full object-contain"
-                      />
-                    )}
-                  </div>
-                  <div className="relative z-[2] border-t bg-card px-3 py-2.5">
-                    <p className="line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">
-                      {p.nom}
-                    </p>
-                    <p className="mt-1 font-display text-sm font-bold tabular-nums text-foreground sm:text-base">
-                      {fcfa(p.prix_unitaire_fcfa)}
-                    </p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-
-            {/* Le bandeau défilant réutilise les photos déjà chargées ci-dessus :
-                le navigateur les a en cache, il ne retélécharge rien. */}
-            <div className="mt-10 overflow-hidden rounded-lg border bg-card py-4" aria-hidden="true">
-              <div className="convoi flex w-max gap-4 px-4">
-                {[...produits, ...produits].map((p, i) => (
-                  <div key={`${p.id}-${i}`} className="flex shrink-0 items-center gap-3">
+        {/* UNE MOSAÏQUE, ET NON UNE GRILLE ÉGALE.
+            Quatorze tuiles identiques se parcourent sans s'arrêter. Les deux
+            premiers rayons prennent quatre cases : l'œil a un point d'entrée,
+            et le reste s'organise autour. */}
+        <div
+          className="mt-8 grid grid-flow-dense auto-rows-[7.5rem] grid-cols-2 gap-2 sm:auto-rows-[9.5rem] sm:grid-cols-4 sm:gap-3 lg:grid-cols-6"
+          data-revele-cascade
+        >
+          {(categories.length ? categories : Array.from({ length: 12 }, () => null)).map((c, i) => {
+            const grande = i === 0 || i === 7;
+            // Deux formes de plus à partir de la tablette : avec quatorze rayons,
+            // elles ferment la mosaïque au bord au lieu de laisser un trou.
+            const forme = grande
+              ? 'col-span-2 row-span-2'
+              : i === 11
+                ? 'sm:col-span-2 lg:col-span-3'
+                : i === 13
+                  ? 'sm:col-span-4 lg:col-span-3'
+                  : '';
+            if (!c) return <Skeleton key={i} className={`h-full w-full ${forme}`} />;
+            // Un rayon sans photo prend celle d'un de ses propres articles : elle
+            // montre ce qu'on y trouve, sans rien inventer.
+            const image =
+              [c.image_url, photosDeRayon.get(c.id)].find((u) => u && !imagesCassees.has(u)) ?? null;
+            return (
+              <Link
+                key={c.id}
+                to={`/boutique/categorie/${c.id}`}
+                className={`groupe-zoom group relative block overflow-hidden rounded-lg bg-foreground ${forme}`}
+              >
+                <div className="cadre-zoom absolute inset-0">
+                  {image ? (
                     <img
-                      src={p.photos![0]}
+                      src={photoReduite(image, grande ? 700 : LARGEUR.carte)}
                       alt=""
                       loading="lazy"
                       decoding="async"
-                      className="h-12 w-12 rounded bg-white object-contain p-0.5"
+                      onError={() => marquerCassee(image)}
+                      className="h-full w-full object-cover"
                     />
-                    <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
-                      {fcfa(p.prix_unitaire_fcfa)}
+                  ) : (
+                    /* Pas de pictogramme deviné : une initiale ne prétend rien,
+                       elle dit seulement que ce rayon n'a pas encore de photo. */
+                    <span className="flex h-full items-center justify-center font-display text-5xl font-bold text-primary/60">
+                      {c.nom.charAt(0)}
                     </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* LES RAYONS EN TUILES, ET NON PLUS EN PASTILLES.
-            Une rangée de pastilles grises se lit comme des filtres : on la
-            survole sans la voir. Une tuile avec l'image du rayon se regarde,
-            et donne envie d'entrer — c'est la différence entre une liste de
-            mots et une devanture.
-
-            Le rayon qui n'a pas encore de photographie ne laisse pas un trou :
-            son illustration sectorielle prend la place, dessinée aux couleurs
-            de la maison. */}
-        {categories.length > 0 && (
-          <div className="mt-12">
-            <h3 className="font-display text-lg font-semibold text-foreground">
-              Parcourir par rayon
-            </h3>
-            <div className="cascade mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
-              {categories.map((c) => (
-                <Link
-                  key={c.id}
-                  to={`/boutique/categorie/${c.id}`}
-                  className="cadre-zoom group block overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md"
-                >
-                  <div className="aspect-square bg-muted">
-                    {c.image_url && !imagesCassees.has(c.image_url) ? (
-                      <img
-                        src={c.image_url}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        onError={() => marquerCassee(c.image_url!)}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      /* PAS DE PICTOGRAMME DE REPLI.
-                         Le repli précédent devinait un « secteur » à partir du
-                         nom du rayon, et se trompait : le même dessin de sac
-                         est apparu sur Montres, Sacs, Bébé et Maison — quatre
-                         rayons, une seule image. Un visiteur y lit une
-                         boutique bâclée, et il a raison.
-
-                         Une initiale sur un aplat de marque ne prétend rien.
-                         Elle dit « ce rayon n'a pas encore de photo », ce qui
-                         est vrai, au lieu d'annoncer des sacs à main sous
-                         l'étiquette Montres. */
-                      <div className="flex h-full w-full items-center justify-center bg-primary/10">
-                        <span className="font-display text-3xl font-bold text-primary-emphasis/70">
-                          {c.nom.charAt(0)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  <p className="border-t bg-card px-2 py-2.5 text-center text-xs font-medium leading-tight text-foreground group-hover:text-primary-emphasis sm:text-sm">
-                    {c.nom}
-                  </p>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* ---------- Pourquoi acheter ici ---------- */}
-      <section className="border-y bg-muted/40">
-        <div className="mx-auto max-w-screen-xl px-4 py-16 sm:px-6">
-          <h2
-            className="trait-anime max-w-2xl font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
-            data-revele
-          >
-            Acheter en ligne sans se faire avoir
-          </h2>
-
-          <div className="mt-10 grid gap-8 sm:grid-cols-3" data-revele-cascade>
-            {[
-              {
-                icone: ShieldCheck,
-                titre: 'Payé, protégé',
-                texte:
-                  'Votre argent n’est versé au vendeur qu’après votre confirmation de réception. C’est inscrit dans le système, pas dans des conditions générales.',
-              },
-              {
-                icone: Truck,
-                titre: 'Le prix affiché est le prix final',
-                texte:
-                  'Droits de douane et taxes déjà compris. Personne ne vous rappellera pour un supplément à l’arrivée.',
-              },
-              {
-                icone: Users,
-                titre: 'Achat groupé',
-                texte:
-                  'Rejoignez une commande collective et payez au prix de gros. Le lot n’est acheté que si l’objectif est atteint.',
-              },
-            ].map((c) => {
-              const Icone = c.icone;
-              return (
-                <div key={c.titre}>
-                  <Icone className="h-6 w-6 text-primary-emphasis" />
-                  <h3 className="mt-3 font-display text-lg font-bold text-foreground">{c.titre}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{c.texte}</p>
+                  )}
                 </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-10 flex flex-wrap gap-3">
-            <Button asChild size="lg">
-              <Link to="/boutique">
-                <Store className="mr-2 h-4 w-4" />
-                Entrer dans la boutique
+                <div className="absolute inset-0 bg-gradient-to-t from-[oklch(0.15_0.02_250/0.88)] via-[oklch(0.15_0.02_250/0.15)] via-60% to-transparent" />
+                <p
+                  className={`absolute inset-x-0 bottom-0 p-3 font-display font-bold leading-tight text-white ${
+                    grande ? 'text-xl sm:p-4 sm:text-2xl' : 'text-sm sm:text-base'
+                  }`}
+                >
+                  {c.nom}
+                </p>
               </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link to="/boutique/achats-groupes">Voir les achats groupés</Link>
-            </Button>
-          </div>
+            );
+          })}
         </div>
       </section>
 
-      {/* ---------- Ce qu'on fait, en images ----------
-          Le fondateur a eu raison de dire que les photographies n'illustraient
-          pas le métier : trois images de décor ne racontent pas une chaîne
-          logistique. Ici chaque photo porte une étape, et les quatre étapes
-          mises bout à bout sont exactement ce que la maison exécute entre le
-          fournisseur et la porte du client. */}
-      <section className="mx-auto max-w-screen-xl px-4 py-16 sm:px-6">
-        <div className="max-w-2xl" data-revele>
-          <h2 className="trait-anime font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Entre l’usine et votre porte, ce que nous faisons
-          </h2>
-          <p className="mt-2 text-muted-foreground">
-            Vous voyez un prix et une date. Derrière, il y a quatre métiers — et c’est
-            précisément ce que vous n’avez pas à apprendre.
-          </p>
+      <section className="pb-16 pt-14 sm:pb-24 sm:pt-20">
+        <div className="mx-auto flex max-w-screen-xl items-end justify-between gap-4 px-4 sm:px-6">
+          <div>
+            <h2 className="font-display text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl">
+              Déjà en boutique
+            </h2>
+            {/* CE TEXTE DISAIT « RIEN À AJOUTER À L'ARRIVÉE ». C'était faux : le
+                transport se paie à part, le panier et les conditions de vente
+                le disent. On annonce donc ce qui se passe réellement. */}
+            <p className="mt-2 max-w-xl text-muted-foreground">
+              Le transport s’affiche à part, au tarif du transporteur. Vous connaissez le total
+              avant de payer.
+            </p>
+          </div>
+          <div className="hidden shrink-0 gap-2 sm:flex">
+            <Button variant="outline" size="icon" aria-label="Articles précédents" onClick={() => defiler(-1)}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" size="icon" aria-label="Articles suivants" onClick={() => defiler(1)}>
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
 
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4" data-revele-cascade>
-          {[
-            {
-              // Servie par le site et non par le stockage distant. Le
-              // sourcing, c'est d'abord CHOISIR : comparer des références,
-              // vérifier une matière, arbitrer un prix. L'entrepôt vient
-              // après — il illustre le contrôle, pas la recherche.
-              image: '/visuels/sourcing-selection.jpg',
-              etape: '1',
-              titre: 'On trouve la marchandise',
-              texte:
-                'Chine, Turquie, Europe, Maghreb. On compare les fournisseurs, on vérifie l’origine, et on choisit celle qui coûte le moins cher droits compris.',
-            },
-            {
-              image: 'mode-aerien.jpg',
-              etape: '2',
-              titre: 'On groupe et on expédie',
-              texte:
-                'Aérien, express, groupage maritime. Votre colis voyage avec d’autres : vous ne payez que la place qu’il occupe.',
-            },
-            {
-              image: 'service-importer.jpg',
-              etape: '3',
-              titre: 'On dédouane',
-              texte:
-                'Position tarifaire, valeur en douane, droits et taxes. La déclaration est signée par notre commissionnaire agréé partenaire.',
-            },
-            {
-              image: 'carousel-3-livraison.jpg',
-              etape: '4',
-              titre: 'On livre chez vous',
-              texte:
-                'Transit local jusqu’à votre adresse. Vous confirmez la réception, et c’est seulement là que le vendeur est réglé.',
-            },
-          ].map((e) => (
-            <div
-              key={e.etape}
-              className="groupe-zoom carte-reactive overflow-hidden rounded-xl border bg-card hover:border-primary/40"
-            >
-              {/* Rapport fixe : quelle que soit la taille de la photo d'origine,
-                  la vignette garde la même forme et ne déforme jamais l'image. */}
-              <div className="cadre-zoom aspect-[4/3] bg-muted">
-                <img
-                  // Une étape peut porter une image du site (chemin absolu) ou
-                  // une photographie du stockage distant (simple nom de
-                  // fichier). Le test sur la barre oblique évite de préfixer
-                  // deux fois la première.
-                  src={e.image.startsWith('/') ? e.image : photo(e.image)}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <div className="p-4">
-                <p className="font-display text-xs font-semibold uppercase tracking-[0.18em] text-primary-emphasis">
-                  Étape {e.etape}
-                </p>
-                <h3 className="mt-1.5 font-display text-base font-bold text-foreground">{e.titre}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{e.texte}</p>
-              </div>
+        {produits !== null && produits.length === 0 ? (
+          <p className="mx-4 mt-8 rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
+            Le catalogue arrive. Écrivez-nous ce que vous cherchez, nous irons le chercher.
+          </p>
+        ) : (
+          <div
+            ref={rail}
+            className="rail mt-8 gap-3 px-[max(1rem,calc((100vw-80rem)/2+1.5rem))] pb-4 [scroll-padding-inline:max(1rem,calc((100vw-80rem)/2+1.5rem))] sm:gap-4"
+          >
+            {produits === null
+              ? Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-72 w-44 sm:w-60" />)
+              : produits.map((p) => (
+                  <Link
+                    key={p.id}
+                    to={`/boutique/produit/${p.id}`}
+                    onClick={(e) => preparerEnvol(e.currentTarget, p.id)}
+                    className="groupe-zoom carte-reactive block w-44 overflow-hidden rounded-lg bg-card shadow-sm sm:w-60"
+                  >
+                    {/* `object-contain` : un article se montre en entier. */}
+                    <div className="cadre-zoom aspect-square bg-white p-3">
+                      {imagesCassees.has(p.photos![0]) ? (
+                        <div className="flex h-full w-full items-center justify-center rounded bg-muted">
+                          <PackageSearch className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
+                        </div>
+                      ) : (
+                        <img
+                          src={photoReduite(p.photos![0], LARGEUR.carte)}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          onError={() => marquerCassee(p.photos![0])}
+                          className="h-full w-full object-contain"
+                        />
+                      )}
+                    </div>
+                    <div className="px-3 pb-3.5 pt-2.5">
+                      <p className="line-clamp-2 min-h-[2.5em] text-sm leading-tight text-muted-foreground">
+                        {p.nom}
+                      </p>
+                      <p className="mt-1.5 font-display text-lg font-bold tabular-nums text-foreground">
+                        {fcfa(p.prix_unitaire_fcfa)}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+          </div>
+        )}
+      </section>
+
+      {/* ---------- Le trajet ---------- */}
+      <TraverseeMarchandise />
+
+      {/* ---------- Pourquoi acheter ici ----------
+          Une promesse en grand, deux en appui : trois colonnes égales disaient
+          que tout se valait. Or c'est le paiement protégé qui décide quelqu'un
+          qui n'a jamais commandé ici. */}
+      <section className="mx-auto max-w-screen-xl px-4 py-16 sm:px-6 sm:py-24">
+        <div className="grid gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
+          <div data-revele>
+            <ShieldCheck className="h-10 w-10 text-primary-emphasis" aria-hidden />
+            <h2 className="mt-4 max-w-xl font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-foreground sm:text-5xl">
+              Le vendeur n’est payé que quand vous avez reçu.
+            </h2>
+            <p className="mt-5 max-w-lg text-lg leading-relaxed text-muted-foreground">
+              Votre argent ne lui est versé qu’après votre confirmation de réception. C’est inscrit
+              dans le système, pas seulement dans des conditions générales.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button asChild size="lg">
+                <Link to="/boutique">
+                  <Store className="mr-2 h-4 w-4" />
+                  Entrer dans la boutique
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline">
+                <Link to="/boutique/achats-groupes">Voir les achats groupés</Link>
+              </Button>
             </div>
-          ))}
+          </div>
+          <dl className="space-y-8 self-end lg:border-l lg:pl-12" data-revele-cascade>
+            <div>
+              <dt className="flex items-center gap-2.5 font-display text-xl font-bold text-foreground">
+                <Truck className="h-5 w-5 text-primary-emphasis" aria-hidden />
+                Le total avant de payer
+              </dt>
+              <dd className="mt-2 leading-relaxed text-muted-foreground">
+                Les articles d’un côté, le transport de l’autre. Pour un envoi en groupage, nous
+                demandons le tarif au transporteur et vous recevez une facture complète avant tout
+                règlement.
+              </dd>
+            </div>
+            <div>
+              <dt className="flex items-center gap-2.5 font-display text-xl font-bold text-foreground">
+                <Users className="h-5 w-5 text-primary-emphasis" aria-hidden />
+                À plusieurs, au prix de gros
+              </dt>
+              <dd className="mt-2 leading-relaxed text-muted-foreground">
+                Rejoignez une commande collective. Le lot n’est acheté que si l’objectif est atteint.
+              </dd>
+            </div>
+          </dl>
         </div>
       </section>
 
@@ -671,21 +580,18 @@ export default function Couverture() {
       <section className="mx-auto max-w-screen-xl px-4 py-16 sm:px-6">
         <div className="grid items-center gap-10 lg:grid-cols-2">
           <div data-revele>
-            <p className="font-display text-xs font-semibold uppercase tracking-[0.2em] text-primary-emphasis">
-              Vous vendez déjà quelque chose ?
-            </p>
-            <h2 className="trait-anime mt-3 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Ouvrez votre boutique sur MayLary
+            <h2 className="font-display text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl">
+              Vous vendez déjà ? Ouvrez votre boutique sur MayLary
             </h2>
             <p className="mt-4 text-muted-foreground">
               Commerçants, ateliers, importateurs : mettez vos produits devant des clients qui
               cherchent déjà. Vous gardez vos prix, nous apportons le paiement sécurisé, la
               logistique et la visibilité.
             </p>
-            <ul className="mt-5 space-y-2 text-sm text-foreground">
-              <li>— Inscription gratuite, validation sous quelques jours.</li>
-              <li>— Vous êtes réglé après confirmation de réception par l’acheteur.</li>
-              <li>— Les avis clients construisent votre réputation, visible par tous.</li>
+            <ul className="mt-5 divide-y border-y text-sm text-foreground [&>li]:py-2.5">
+              <li>Inscription gratuite, validation sous quelques jours.</li>
+              <li>Vous êtes réglé après confirmation de réception par l’acheteur.</li>
+              <li>Les avis clients construisent votre réputation, visible par tous.</li>
             </ul>
             <Button asChild size="lg" className="mt-7">
               <Link to="/vendre">
@@ -717,7 +623,7 @@ export default function Couverture() {
             texte garde son contraste. Chargée en différé, elle n'entre pas
             dans le temps d'affichage du premier écran. */}
         <img
-          src={photo('mode-aerien.jpg')}
+          src="/visuels/trajet-mode-maritime.webp"
           alt=""
           loading="lazy"
           decoding="async"

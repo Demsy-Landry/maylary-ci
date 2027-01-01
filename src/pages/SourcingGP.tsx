@@ -186,7 +186,7 @@ export default function SourcingGP() {
             </p>
             <h1 className="mt-4 font-display text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
               Vous ne trouvez pas votre article&nbsp;?
-              <span className="mt-1 block bg-gradient-to-r from-primary via-amber-300 to-primary bg-clip-text text-transparent">
+              <span className="mt-1 block text-primary">
                 Nous allons le chercher.
               </span>
             </h1>

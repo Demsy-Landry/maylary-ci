@@ -45,10 +45,10 @@ const COLUMNS: { title: string; links: { label: string; to: string }[] }[] = [
 
 export default function SiteFooter() {
   return (
-    <footer className="border-t bg-foreground text-background">
+    <footer className="border-t border-background/10 bg-foreground text-background">
       <div className="mx-auto max-w-screen-xl px-4 py-10 sm:px-6">
-        <div className="cascade grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
-          <div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-9 lg:grid-cols-5">
+          <div className="col-span-2 lg:col-span-1">
             <div className="flex items-center gap-2">
               <MarqueMaylary className="h-8 w-8" />
               <span className="text-base font-semibold tracking-tight">MayLary Group</span>
@@ -65,7 +65,7 @@ export default function SiteFooter() {
               <ul className="mt-3 space-y-2">
                 {col.links.map((link) => (
                   <li key={link.label}>
-                    <Link to={link.to} className="text-sm text-background/70 hover:text-background hover:underline">
+                    <Link to={link.to} className="inline-block text-sm text-background/70 transition-all hover:translate-x-1 hover:text-background">
                       {link.label}
                     </Link>
                   </li>

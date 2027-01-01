@@ -1,3 +1,5 @@
+import { photo, LARGEUR } from '@/lib/photo';
+import { preparerEnvol } from '@/lib/envol';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase, PRODUITS_PUBLIC_VIEW } from '@/lib/supabase';
@@ -118,10 +120,10 @@ export default function ArticlesSimilaires({
   if (voisins === null) {
     return (
       <section className="mt-12">
-        <h2 className="font-display text-lg font-semibold text-foreground">
+        <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
           Articles similaires
         </h2>
-        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {Array.from({ length: COMBIEN }).map((_, i) => (
             <Skeleton key={i} className="aspect-[4/5] w-full" />
           ))}
@@ -136,22 +138,23 @@ export default function ArticlesSimilaires({
 
   return (
     <section className="mt-12">
-      <h2 className="font-display text-lg font-semibold text-foreground">Articles similaires</h2>
+      <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">Articles similaires</h2>
       <p className="mt-1 text-sm text-muted-foreground">Dans le même rayon, à un prix voisin.</p>
 
-      <div className="cascade mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="cascade mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {voisins.map((v) => {
-          const photo = v.photos?.[0];
+          const image = v.photos?.[0];
           return (
             <Link
               key={v.id}
               to={`${base}/${v.id}`}
-              className="cadre-zoom group flex flex-col overflow-hidden rounded-md border bg-card transition-colors hover:border-primary"
+              onClick={(e) => espace === 'grand_public' && preparerEnvol(e.currentTarget, v.id)}
+              className="cadre-zoom group flex flex-col overflow-hidden rounded-lg bg-card carte-reactive"
             >
               <div className="aspect-square w-full bg-white">
-                {photo ? (
+                {image ? (
                   <img
-                    src={photo}
+                    src={photo(image, LARGEUR.carte)}
                     alt=""
                     loading="lazy"
                     className="h-full w-full object-contain p-2"

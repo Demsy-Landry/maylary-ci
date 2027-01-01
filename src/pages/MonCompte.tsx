@@ -43,7 +43,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2, User, FileText, ExternalLink, History, ArrowRight, Inbox, Receipt, Download } from 'lucide-react';
+import { Loader2, User, FileText, ExternalLink, History, ArrowRight, Inbox, Receipt, Download, LogOut } from 'lucide-react';
 import { useReferencement } from '@/hooks/useReferencement';
 import { PAGES } from '@/lib/referencement-pages';
 
@@ -67,7 +67,7 @@ interface DocumentLigne {
 export default function MonCompte() {
   useReferencement(PAGES["/mon-compte"]);
 
-  const { user, profile, loading: authLoading, profilEnCours, isAdmin, refreshProfile } = useAuth();
+  const { user, profile, loading: authLoading, profilEnCours, isAdmin, refreshProfile, signOut } = useAuth();
 
   const [nomComplet, setNomComplet] = useState('');
   const [telephone, setTelephone] = useState('');
@@ -252,7 +252,15 @@ export default function MonCompte() {
     <div className="min-h-screen bg-background">
       <PublicHeaderImport />
       <main className="entree-page mx-auto max-w-screen-lg px-4 py-8 sm:px-6">
-        <h1 className="font-display text-2xl font-bold text-foreground">Mon compte</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">Mon compte</h1>
+          {/* Sur téléphone, l'en-tête ne porte plus ce bouton : il n'existe
+              qu'ici. Ne pas le retirer sans lui donner une autre place. */}
+          <Button variant="outline" className="h-11 md:hidden" onClick={() => void signOut()}>
+            <LogOut className="mr-1.5 h-4 w-4" />
+            Déconnexion
+          </Button>
+        </div>
         <p className="text-sm text-muted-foreground">
           Vos informations, vos documents et l'historique de toutes vos demandes, en un seul endroit.
         </p>

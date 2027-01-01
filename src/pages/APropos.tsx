@@ -104,9 +104,6 @@ export default function APropos() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/70 to-foreground/20" />
         <div className="relative mx-auto w-full max-w-screen-lg px-4 pb-5 sm:px-6">
-          <p className="font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary-emphasis">
-            Dems'Inc — Abidjan, Côte d'Ivoire
-          </p>
         </div>
       </section>
       <main className="entree-page mx-auto max-w-screen-lg px-4 py-12 sm:px-6">

@@ -1,10 +1,11 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { MarqueMaylary } from '@/components/MarqueMaylary';
 import { Button } from '@/components/ui/button';
+import LienEntete from '@/components/LienEntete';
 import MenuServices from '@/components/MenuServices';
 import { useAuth } from '@/hooks/useAuth';
 import { useCart } from '@/hooks/useCart';
-import { ClipboardList, User, ShoppingBag, LogOut, PackageSearch, Ship } from 'lucide-react';
+import { Building2, ClipboardList, User, ShoppingBag, LogOut, PackageSearch, Ship } from 'lucide-react';
 import BoutonRetour from '@/components/BoutonRetour';
 
 export default function PublicHeaderPro() {
@@ -37,28 +38,19 @@ export default function PublicHeaderPro() {
           {/* Tous les métiers, y compris ceux que l'en-tête n'a pas la place
               d'afficher en toutes lettres sur un téléphone. */}
           <MenuServices />
-          <Button asChild variant="outline" size="sm" className="hidden text-foreground md:inline-flex">
-            <Link to="/import/nouvelle-demande">
-              <PackageSearch className="mr-1.5 h-4 w-4" />
-              Import
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm" className="hidden text-foreground md:inline-flex">
-            <Link to="/export/nouvelle-demande">
-              <Ship className="mr-1.5 h-4 w-4" />
-              Export
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex">
-            <Link to="/boutique">
-              <ShoppingBag className="mr-1.5 h-4 w-4" />
-              Boutique
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex">
-            <Link to="/catalogue">Catalogue</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm" className="relative max-sm:h-11 max-sm:px-3">
+          <LienEntete to="/import/nouvelle-demande" racine="/import" icone={PackageSearch} className="hidden md:inline-flex">
+            Importer
+          </LienEntete>
+          <LienEntete to="/export/nouvelle-demande" racine="/export" icone={Ship} className="hidden md:inline-flex">
+            Exporter
+          </LienEntete>
+          <LienEntete to="/boutique" icone={ShoppingBag} className="hidden md:inline-flex">
+            Boutique
+          </LienEntete>
+          <LienEntete to="/catalogue" icone={Building2} className="hidden md:inline-flex">
+            Catalogue
+          </LienEntete>
+          <Button asChild variant="ghost" size="sm" className="relative !overflow-visible hover:bg-background/10 hover:text-background max-sm:h-11 max-sm:px-3">
             <Link to="/catalogue/devis">
               <ClipboardList className="mr-1.5 h-4 w-4" />
               <span className="hidden sm:inline">Devis</span>
@@ -81,7 +73,7 @@ export default function PublicHeaderPro() {
             <Button
               variant="outline"
               size="sm"
-              className="text-foreground max-sm:h-11 max-sm:px-3"
+              className="text-foreground max-md:hidden"
               onClick={() => navigate('/mon-compte')}
             >
               <User className="mr-1.5 h-4 w-4" />
@@ -89,7 +81,7 @@ export default function PublicHeaderPro() {
             </Button>
           )}
           {user ? (
-            <Button variant="outline" size="sm" className="text-foreground max-sm:h-11 max-sm:px-3" onClick={handleSignOut}>
+            <Button variant="outline" size="sm" className="text-foreground max-md:hidden" onClick={handleSignOut}>
               <LogOut className="mr-1.5 h-4 w-4" />
               <span className="hidden sm:inline">Déconnexion</span>
             </Button>
@@ -97,7 +89,7 @@ export default function PublicHeaderPro() {
             <Button
               variant="outline"
               size="sm"
-              className="text-foreground max-sm:h-11 max-sm:px-3"
+              className="text-foreground max-md:hidden"
               onClick={() => navigate('/boutique/compte')}
             >
               <User className="mr-1.5 h-4 w-4" />
@@ -109,13 +101,9 @@ export default function PublicHeaderPro() {
 
       {/* Le retour est posé dans l'en-tête plutôt que dans chaque page : un
           écran ajouté demain l'aura sans qu'on y pense. */}
-      {/* Fond OPAQUE, et non `bg-muted/40` : sur les pages qui ouvrent par une
-          photographie sombre, une bande translucide laissait passer l'image et
-          le libellé devenait illisible — gris sur gris. Un retour qu'on ne lit
-          pas ne sert à rien. */}
-      <div className="border-t bg-card">
+      <div className="border-t border-background/10">
         <div className="mx-auto max-w-screen-xl px-2 py-1 sm:px-4">
-          <BoutonRetour className="text-xs text-muted-foreground hover:text-foreground" />
+          <BoutonRetour className="text-xs text-background/80 hover:text-background" />
         </div>
       </div>
     </header>

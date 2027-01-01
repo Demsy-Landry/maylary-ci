@@ -14,6 +14,7 @@ import CatalogueGrandPublic from '@/pages/CatalogueGrandPublic';
 import BandeauStockage from '@/components/BandeauStockage';
 import PageIntrouvable from '@/pages/PageIntrouvable';
 import TransitionDePage from '@/components/TransitionDePage';
+import BarreMobile from '@/components/BarreMobile';
 import AssistantDeclarant from '@/components/AssistantDeclarant';
 import { demarrerRevelation } from '@/lib/revelation';
 import { ecranDiffere } from '@/lib/ecran-differe';
@@ -137,18 +138,20 @@ function App() {
                   Volontairement discrète : sur une bonne liaison, elle dure
                   cinquante millisecondes, et un grand écran de chargement qui
                   clignote à chaque navigation est pire que rien. */}
+              {(emplacement) => (
               <Suspense
                 fallback={
                   <div
                     className="flex min-h-screen items-center justify-center bg-background"
                     role="status"
                     aria-label="Chargement"
+                    data-attente-ecran
                   >
                     <span className="h-6 w-6 animate-spin rounded-full border-2 border-muted border-t-primary" />
                   </div>
                 }
               >
-              <Routes>
+              <Routes location={emplacement}>
                 {/* La couverture ouvre l'application ; l'ancienne page d'accueil,
                     qui présente les services un à un, devient la seconde. */}
                 <Route path="/" element={<Couverture />} />
@@ -386,14 +389,22 @@ function App() {
                 <Route path="*" element={<PageIntrouvable />} />
               </Routes>
               </Suspense>
+              )}
               </TransitionDePage>
               {/* Le Déclarant suit l'utilisateur sur tous les écrans : il est
                   dans le routeur pour connaître la page d'où l'on parle. */}
               <AssistantDeclarant />
+              <BarreMobile />
               {/* Dans le routeur : le bandeau porte un lien vers /cookies. */}
               <BandeauStockage />
             </BrowserRouter>
-            <Toaster />
+            {/* Au-dessus de la barre du téléphone, jamais dessus : c'est là que
+                l'article vient de se poser. */}
+            <Toaster
+              mobileOffset={{
+                bottom: 'calc(var(--hauteur-barre, 0px) + env(safe-area-inset-bottom) + 1.5rem)',
+              }}
+            />
           </CartProvider>
         </CartGPProvider>
       </AuthProvider>

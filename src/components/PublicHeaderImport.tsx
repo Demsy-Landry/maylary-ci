@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { MarqueMaylary } from '@/components/MarqueMaylary';
 import { Button } from '@/components/ui/button';
+import LienEntete from '@/components/LienEntete';
 import MenuServices from '@/components/MenuServices';
 import { useAuth } from '@/hooks/useAuth';
 import { ShieldCheck, LogOut, User, ShoppingBag, Building2, PackageSearch, Ship } from 'lucide-react';
@@ -27,33 +28,21 @@ export default function PublicHeaderImport() {
           {/* Tous les métiers, y compris ceux que l'en-tête n'a pas la place
               d'afficher en toutes lettres sur un téléphone. */}
           <MenuServices />
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/import/nouvelle-demande">
-              <PackageSearch className="mr-1.5 h-4 w-4" />
-              Importer
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/export/nouvelle-demande">
-              <Ship className="mr-1.5 h-4 w-4" />
-              Exporter
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-            <Link to="/boutique">
-              <ShoppingBag className="mr-1.5 h-4 w-4" />
-              Boutique
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-            <Link to="/catalogue">
-              <Building2 className="mr-1.5 h-4 w-4" />
-              Espace Pro
-            </Link>
-          </Button>
+          <LienEntete to="/import/nouvelle-demande" racine="/import" icone={PackageSearch} className="max-sm:hidden">
+            Importer
+          </LienEntete>
+          <LienEntete to="/export/nouvelle-demande" racine="/export" icone={Ship} className="max-sm:hidden">
+            Exporter
+          </LienEntete>
+          <LienEntete to="/boutique" icone={ShoppingBag} className="hidden md:inline-flex">
+            Boutique
+          </LienEntete>
+          <LienEntete to="/catalogue" icone={Building2} className="hidden md:inline-flex">
+            Espace Pro
+          </LienEntete>
 
           {isAdmin && (
-            <Button asChild variant="outline" size="sm" className="text-foreground">
+            <Button asChild variant="outline" size="sm" className="text-foreground max-md:hidden">
               <Link to="/admin">
                 <ShieldCheck className="mr-1.5 h-4 w-4" />
                 <span className="hidden sm:inline">Admin</span>
@@ -64,7 +53,7 @@ export default function PublicHeaderImport() {
             <Button
               variant="outline"
               size="sm"
-              className="text-foreground"
+              className="text-foreground max-md:hidden"
               onClick={() => navigate('/mon-compte')}
             >
               <User className="mr-1.5 h-4 w-4" />
@@ -72,7 +61,7 @@ export default function PublicHeaderImport() {
             </Button>
           )}
           {user ? (
-            <Button variant="outline" size="sm" className="text-foreground" onClick={handleSignOut}>
+            <Button variant="outline" size="sm" className="text-foreground max-md:hidden" onClick={handleSignOut}>
               <LogOut className="mr-1.5 h-4 w-4" />
               <span className="hidden sm:inline">Déconnexion</span>
             </Button>
@@ -80,7 +69,7 @@ export default function PublicHeaderImport() {
             <Button
               variant="outline"
               size="sm"
-              className="text-foreground"
+              className="text-foreground max-md:hidden"
               onClick={() => navigate('/boutique/compte')}
             >
               <User className="mr-1.5 h-4 w-4" />
@@ -92,13 +81,9 @@ export default function PublicHeaderImport() {
 
       {/* Le retour est posé dans l'en-tête plutôt que dans chaque page : un
           écran ajouté demain l'aura sans qu'on y pense. */}
-      {/* Fond OPAQUE, et non `bg-muted/40` : sur les pages qui ouvrent par une
-          photographie sombre, une bande translucide laissait passer l'image et
-          le libellé devenait illisible — gris sur gris. Un retour qu'on ne lit
-          pas ne sert à rien. */}
-      <div className="border-t bg-card">
+      <div className="border-t border-background/10">
         <div className="mx-auto max-w-screen-xl px-2 py-1 sm:px-4">
-          <BoutonRetour className="text-xs text-muted-foreground hover:text-foreground" />
+          <BoutonRetour className="text-xs text-background/80 hover:text-background" />
         </div>
       </div>
     </header>

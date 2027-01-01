@@ -90,6 +90,8 @@ export default function FriseSuivi({ expedition, cle, evenements: fournis }: Pro
 
   const IconeMode = ICONES_MODE[expedition.mode] ?? Ship;
   const rangActuel = ETAPES_EXPEDITION.findIndex((e) => e.code === expedition.statut);
+  // Le centre de la case de l'étape atteinte, sur une frise à cases égales.
+  const avancee = rangActuel < 0 ? 0 : ((rangActuel + 0.5) / ETAPES_EXPEDITION.length) * 100;
   const enIncident = expedition.statut === 'incident';
 
   /* Le silence du transporteur est une information, pas un vide à masquer. On
@@ -128,20 +130,32 @@ export default function FriseSuivi({ expedition, cle, evenements: fournis }: Pro
 
       {/* ---------- La progression ---------- */}
       {!enIncident && expedition.statut !== 'annulee' && (
+        /* LA ROUTE, ET LE VÉHICULE DESSUS.
+           L'icône est celle du transport réel, et elle s'arrête exactement à
+           l'étape enregistrée — jamais entre deux : une position
+           intermédiaire serait une supposition. */
+        <div>
+          <div className="relative mb-3 mt-1 h-9" aria-hidden>
+            <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-muted" />
+            <span
+              className="route-parcourue absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-primary"
+              style={{ width: `${avancee}%` }}
+            />
+            <span
+              className="vehicule absolute top-0 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full bg-foreground text-primary shadow-md"
+              style={{ left: `clamp(1.125rem, ${avancee}%, calc(100% - 1.125rem))` }}
+            >
+              <IconeMode className="h-4 w-4" />
+            </span>
+          </div>
         <ol className="flex gap-1">
           {ETAPES_EXPEDITION.map((etape, i) => {
             const atteinte = rangActuel >= 0 && i <= rangActuel;
             return (
-              <li key={etape.code} className="flex-1">
+              <li key={etape.code} className="min-w-0 flex-1 basis-0">
                 <span
                   className={
-                    'block h-1.5 rounded-full ' + (atteinte ? 'bg-primary' : 'bg-muted')
-                  }
-                  aria-hidden
-                />
-                <span
-                  className={
-                    'mt-1.5 block text-[10px] leading-tight ' +
+                    'block hyphens-auto text-center text-[11px] leading-tight [overflow-wrap:anywhere] ' +
                     (atteinte ? 'font-medium text-foreground' : 'text-muted-foreground')
                   }
                 >
@@ -151,6 +165,7 @@ export default function FriseSuivi({ expedition, cle, evenements: fournis }: Pro
             );
           })}
         </ol>
+        </div>
       )}
 
       {/* ---------- La date annoncée, si le transporteur en donne une ---------- */}

@@ -108,7 +108,7 @@ export default function MenuServices({ surFondSombre = false }: Props) {
         className={
           surFondSombre
             ? 'text-white/85 hover:bg-white/10 hover:text-white focus-visible:ring-white/40'
-            : undefined
+            : 'hover:bg-background/10 hover:text-background'
         }
       >
         {/* LE MOT S'EFFACE SOUS 640 px, PAS L'ACCESSIBILITÉ.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PublicHeaderGP from '@/components/PublicHeaderGP';
+import AnatomieDuCode from '@/components/AnatomieDuCode';
 import NavDeclarant from '@/components/NavDeclarant';
 import SiteFooter from '@/components/SiteFooter';
 import { Button } from '@/components/ui/button';
@@ -10,8 +11,6 @@ import { useReferencement } from '@/hooks/useReferencement';
 import { PAGES } from '@/lib/referencement-pages';
 import {
   supabase,
-  STORAGE_PUBLIC_URL,
-  PRODUIT_PHOTOS_BUCKET,
   FORMULES_IA_TABLE,
   type FormuleIA,
 } from '@/lib/supabase';
@@ -20,7 +19,6 @@ import {
   Sparkles,
   Calculator,
   ArrowRight,
-  ShieldCheck,
   FileCheck2,
   Scale,
   BookOpenCheck,
@@ -45,13 +43,11 @@ import {
  * la norme, dire d'où vient le taux EST l'argument.
  */
 
-const photo = (nom: string) => `${STORAGE_PUBLIC_URL}/${PRODUIT_PHOTOS_BUCKET}/accueil/${nom}`;
-
 const FONCTIONS = [
   {
     icone: Search,
     titre: 'Trouver la position tarifaire',
-    accroche: 'Six mille deux cent quatre-vingt-dix-huit codes, et le bon.',
+    accroche: 'Parmi plus de six mille codes, le bon.',
     texte:
       "Décrivez la marchandise en français, ou entrez un code partiel. Le Déclarant cherche dans le Tarif Extérieur Commun de l'UEMOA et rend les positions candidates avec leur désignation officielle, leur taux de droit et leur unité statistique.",
     pour: 'Quand vous savez ce que vous importez mais pas sous quel code il tombe.',
@@ -125,24 +121,19 @@ export default function DeclarantAccueil() {
       {/* ---------- Ouverture ---------- */}
       <section className="relative flex min-h-[24rem] items-center overflow-hidden bg-foreground sm:min-h-[30rem]">
         <img
-          src={photo('service-importer.jpg')}
+          src="/visuels/trajet-service-importer.webp"
           alt=""
           fetchPriority="high"
           decoding="async"
           className="absolute inset-0 h-full w-full scale-105 object-cover object-center opacity-80 motion-safe:animate-[respiration_26s_ease-in-out_infinite]"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-foreground via-foreground/88 to-foreground/45" />
-        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background to-transparent" />
 
-        <div className="relative mx-auto w-full max-w-screen-xl px-4 py-14 sm:px-6 sm:py-20">
+        <div className="relative mx-auto grid w-full max-w-screen-xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1.1fr_1fr]">
           <div className="rideau max-w-2xl">
-            <p className="flex items-center gap-2 font-display text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-primary-emphasis sm:text-xs">
-              <ShieldCheck className="h-4 w-4" />
-              Le Déclarant — Tarif et liquidation douanière
-            </p>
             <h1 className="mt-4 font-display text-[2.2rem] font-extrabold leading-[1.02] tracking-tight text-white sm:text-6xl">
               Combien la douane
-              <span className="mt-1 block bg-gradient-to-r from-primary via-amber-300 to-primary bg-clip-text text-transparent">
+              <span className="mt-1 block text-primary">
                 va vous coûter, exactement.
               </span>
             </h1>
@@ -174,6 +165,7 @@ export default function DeclarantAccueil() {
               </span>
             </div>
           </div>
+          <AnatomieDuCode />
         </div>
       </section>
 
@@ -188,37 +180,31 @@ export default function DeclarantAccueil() {
             la précédente — vous ne ressaisissez rien.
           </p>
 
-          <div className="mt-8 grid gap-6 lg:grid-cols-3" data-revele-cascade>
+          {/* Une CHAÎNE, et non trois cartes : chaque étape reprend le résultat
+              de la précédente, la route entre elles le montre. */}
+          <ol className="mt-10 grid gap-10 lg:grid-cols-3 lg:gap-0" data-revele-cascade>
             {FONCTIONS.map((f, i) => {
               const Icone = f.icone;
               return (
-                <article
-                  key={f.titre}
-                  className="carte-reactive reflet flex flex-col rounded-xl border bg-card p-6"
-                >
+                <li key={f.titre} className="relative lg:pr-10">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10">
-                      <Icone className="h-5 w-5 text-primary-emphasis" />
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-foreground text-primary">
+                      <Icone className="h-6 w-6" aria-hidden />
                     </span>
-                    <span className="font-display text-xs font-bold tabular-nums text-muted-foreground">
-                      0{i + 1}
-                    </span>
+                    {i < FONCTIONS.length - 1 && (
+                      <span aria-hidden className="route-active hidden h-[3px] flex-1 lg:-mr-7 lg:block" />
+                    )}
                   </div>
-                  <h3 className="mt-4 font-display text-lg font-bold leading-snug text-foreground">
+                  <h3 className="mt-5 font-display text-2xl font-bold leading-tight text-foreground">
                     {f.titre}
                   </h3>
-                  <p className="mt-1 font-display text-sm font-semibold text-primary-emphasis">
-                    {f.accroche}
-                  </p>
-                  <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">{f.texte}</p>
-                  <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
-                    <span className="font-semibold text-foreground">Utile quand : </span>
-                    {f.pour}
-                  </p>
-                </article>
+                  <p className="mt-1.5 font-semibold text-primary-emphasis">{f.accroche}</p>
+                  <p className="mt-3 leading-relaxed text-muted-foreground">{f.texte}</p>
+                  <p className="mt-3 text-sm leading-relaxed text-foreground">{f.pour}</p>
+                </li>
               );
             })}
-          </div>
+          </ol>
         </section>
 
         {/* ---------- Ce qui distingue le service ---------- */}

@@ -1,12 +1,14 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { MarqueMaylary } from '@/components/MarqueMaylary';
 import { Button } from '@/components/ui/button';
+import LienEntete from '@/components/LienEntete';
 import MenuServices from '@/components/MenuServices';
 import BoutonRetour from '@/components/BoutonRetour';
 import { useAuth } from '@/hooks/useAuth';
 import { useCartGP } from '@/hooks/useCartGP';
 import {
+  ShoppingBag,
   ShoppingCart,
   User,
   Building2,
@@ -22,7 +24,12 @@ export default function PublicHeaderGP() {
   const { user, isAdmin, signOut } = useAuth();
   const { totalArticles } = useCartGP();
   const navigate = useNavigate();
-  const [headerSearch, setHeaderSearch] = useState('');
+  const { search } = useLocation();
+  const recherchee = new URLSearchParams(search).get('q') ?? '';
+  const [headerSearch, setHeaderSearch] = useState(recherchee);
+  // C'est la seule barre de recherche du site : elle doit montrer ce qui est
+  // réellement cherché, y compris quand on revient en arrière.
+  useEffect(() => setHeaderSearch(recherchee), [recherchee]);
 
   const handleSignOut = async () => {
     await signOut();
@@ -31,6 +38,8 @@ export default function PublicHeaderGP() {
 
   const handleHeaderSearch = (e: FormEvent) => {
     e.preventDefault();
+    // Le clavier se replie : on a validé, on veut voir les résultats.
+    (document.activeElement as HTMLElement | null)?.blur();
     navigate(headerSearch.trim() ? `/boutique?q=${encodeURIComponent(headerSearch.trim())}` : '/boutique');
   };
 
@@ -42,8 +51,10 @@ export default function PublicHeaderGP() {
           déborder l'en-tête de 338 px sur une tablette de 768 px, et encore de
           82 px sur un portable de 1024 px. En dessous de 1280 px la barre reste
           donc sur deux rangées et la navigation se replie. */}
-      <div className="mx-auto flex max-w-screen-xl flex-col gap-2 px-4 py-3 sm:px-6 xl:flex-row xl:items-center xl:gap-3">
-        <div className="flex items-center justify-between gap-3 xl:contents">
+      <div className="mx-auto flex max-w-screen-xl items-center gap-2 px-4 py-2.5 sm:px-6 md:flex-col md:items-stretch md:py-3 xl:flex-row xl:items-center xl:gap-3">
+        {/* Sur téléphone, tout tient sur UNE ligne : logo, recherche, menu. Le
+            panier et le compte vivent dans la barre du bas. */}
+        <div className="contents md:flex md:items-center md:justify-between md:gap-3 xl:contents">
           <Link to="/" className="flex shrink-0 items-center gap-2">
             <MarqueMaylary className="h-9 w-9" />
             <span className="hidden text-lg font-semibold tracking-tight sm:inline">
@@ -57,33 +68,24 @@ export default function PublicHeaderGP() {
               la barre débordait de 74 px. Elle se replie désormais ; le
               comportement bureau, où elle reste sur une ligne à droite de la
               recherche, est préservé à partir de `xl`. */}
-          <nav className="flex flex-wrap items-center justify-end gap-1 sm:gap-2 xl:order-3 xl:shrink-0 xl:flex-nowrap">
+          <nav className="order-3 flex items-center justify-end md:order-none md:flex-wrap gap-1 sm:gap-2 xl:order-3 xl:shrink-0 xl:flex-nowrap">
           {/* Tous les métiers, y compris ceux que l'en-tête n'a pas la place
               d'afficher en toutes lettres sur un téléphone. */}
           <MenuServices />
-          <Button asChild variant="outline" size="sm" className="hidden text-foreground md:inline-flex">
-            <Link to="/import/nouvelle-demande">
-              <PackageSearch className="mr-1.5 h-4 w-4" />
-              Import
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm" className="hidden text-foreground md:inline-flex">
-            <Link to="/export/nouvelle-demande">
-              <Ship className="mr-1.5 h-4 w-4" />
-              Export
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex">
-            <Link to="/boutique">Boutique</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex">
-            <Link to="/catalogue">
-              <Building2 className="mr-1.5 h-4 w-4" />
-              Espace Pro
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm" className="relative max-sm:h-11 max-sm:px-3">
-            <Link to="/boutique/panier">
+          <LienEntete to="/import/nouvelle-demande" racine="/import" icone={PackageSearch} className="hidden md:inline-flex">
+            Importer
+          </LienEntete>
+          <LienEntete to="/export/nouvelle-demande" racine="/export" icone={Ship} className="hidden md:inline-flex">
+            Exporter
+          </LienEntete>
+          <LienEntete to="/boutique" icone={ShoppingBag} className="hidden md:inline-flex">
+            Boutique
+          </LienEntete>
+          <LienEntete to="/catalogue" icone={Building2} className="hidden md:inline-flex">
+            Espace Pro
+          </LienEntete>
+          <Button asChild variant="ghost" size="sm" className="relative !overflow-visible hover:bg-background/10 hover:text-background max-md:hidden">
+            <Link to="/boutique/panier" data-cible-panier>
               <ShoppingCart className="mr-1.5 h-4 w-4" />
               <span className="hidden sm:inline">Panier</span>
               {totalArticles > 0 && (
@@ -97,7 +99,7 @@ export default function PublicHeaderGP() {
             </Link>
           </Button>
           {isAdmin && (
-            <Button asChild variant="outline" size="sm" className="text-foreground">
+            <Button asChild variant="outline" size="sm" className="text-foreground max-md:hidden">
               <Link to="/admin">
                 <ShieldCheck className="mr-1.5 h-4 w-4" />
                 <span className="hidden sm:inline">Admin</span>
@@ -108,7 +110,7 @@ export default function PublicHeaderGP() {
             <Button
               variant="outline"
               size="sm"
-              className="text-foreground max-sm:h-11 max-sm:px-3"
+              className="text-foreground max-md:hidden"
               onClick={() => navigate('/mon-compte')}
             >
               <User className="mr-1.5 h-4 w-4" />
@@ -116,7 +118,7 @@ export default function PublicHeaderGP() {
             </Button>
           )}
           {user ? (
-            <Button variant="outline" size="sm" className="text-foreground max-sm:h-11 max-sm:px-3" onClick={handleSignOut}>
+            <Button variant="outline" size="sm" className="text-foreground max-md:hidden" onClick={handleSignOut}>
               <LogOut className="mr-1.5 h-4 w-4" />
               <span className="hidden sm:inline">Déconnexion</span>
             </Button>
@@ -124,7 +126,7 @@ export default function PublicHeaderGP() {
             <Button
               variant="outline"
               size="sm"
-              className="text-foreground max-sm:h-11 max-sm:px-3"
+              className="text-foreground max-md:hidden"
               onClick={() => navigate('/boutique/compte')}
             >
               <User className="mr-1.5 h-4 w-4" />
@@ -134,13 +136,16 @@ export default function PublicHeaderGP() {
           </nav>
         </div>
 
-        <form onSubmit={handleHeaderSearch} className="flex w-full min-w-0 xl:order-2 xl:flex-1">
+        <form onSubmit={handleHeaderSearch} className="order-2 flex min-w-0 flex-1 md:order-none md:w-full md:flex-none xl:order-2 xl:flex-1">
           <div className="flex w-full items-stretch rounded-md bg-background focus-within:ring-2 focus-within:ring-primary">
             <input
+              type="search"
+              enterKeyHint="search"
+              aria-label="Rechercher un produit"
               value={headerSearch}
               onChange={(e) => setHeaderSearch(e.target.value)}
               placeholder="Rechercher un produit, une marque..."
-              className="min-w-0 flex-1 rounded-l-md bg-transparent px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:py-2 sm:text-sm"
+              className="min-w-0 flex-1 appearance-none rounded-l-md bg-transparent px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:py-2 sm:text-sm"
             />
             <button
               type="submit"

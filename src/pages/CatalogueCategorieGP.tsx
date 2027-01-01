@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import PublicHeaderGP from '@/components/PublicHeaderGP';
 import SiteFooter from '@/components/SiteFooter';
 import { supabase, CATEGORIES_GP_TABLE, PRODUITS_PUBLIC_VIEW, type CategorieGP, type Produit } from '@/lib/supabase';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ProductCardGP } from '@/pages/CatalogueGrandPublic';
-import { ChevronLeft } from 'lucide-react';
-import SectorIllustration, { guessSector } from '@/components/illustrations/SectorIllustration';
 import { useReferencement } from '@/hooks/useReferencement';
 import { photo, LARGEUR } from '@/lib/photo';
 
@@ -65,15 +63,7 @@ export default function CatalogueCategorieGP() {
   return (
     <div className="min-h-screen bg-background">
       <PublicHeaderGP />
-      <main className="entree-page mx-auto max-w-[1600px] px-4 py-8 sm:px-6">
-        <Link
-          to="/boutique"
-          className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          Retour à la boutique
-        </Link>
-
+      <main className="entree-page mx-auto max-w-[1600px] px-4 pb-10 pt-4 sm:px-6">
         {loading ? (
           <div className="space-y-4">
             <Skeleton className="h-8 w-64" />
@@ -87,26 +77,28 @@ export default function CatalogueCategorieGP() {
           <p className="text-sm text-muted-foreground">Catégorie introuvable.</p>
         ) : (
           <>
-            <div className="relative mb-6 overflow-hidden rounded-lg">
-              {categorie.image_url ? (
+            <div className="relative mb-5 flex h-44 items-end overflow-hidden rounded-xl bg-foreground sm:h-60">
+              {(categorie.image_url ?? produits[0]?.photos?.[0]) && (
                 <img
-                  src={photo(categorie.image_url, LARGEUR.grande)}
-                  alt={categorie.nom}
-                  className="h-40 w-full object-cover sm:h-52"
+                  src={photo(categorie.image_url ?? produits[0].photos[0], LARGEUR.grande)}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover object-[center_30%] motion-safe:animate-[respiration_24s_ease-in-out_infinite]"
                 />
-              ) : (
-                <div className="flex h-40 w-full items-center justify-center bg-primary/10 sm:h-52">
-                  <SectorIllustration sector={guessSector(categorie.nom)} className="h-20 w-20" />
-                </div>
               )}
-              <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/70 via-black/20 to-transparent p-5">
-                <h1 className="text-2xl font-bold text-white drop-shadow-sm sm:text-3xl">
+              <div className="absolute inset-0 bg-gradient-to-t from-[oklch(0.15_0.02_250/0.9)] to-[oklch(0.15_0.02_250/0.1)]" />
+              <div className="rideau relative p-5 sm:p-8">
+                <h1 className="font-display text-4xl font-extrabold leading-none tracking-tight text-white sm:text-6xl">
                   {categorie.nom}
                 </h1>
+                {produits.length > 0 && (
+                  <p className="mt-2.5 text-sm text-white/85">
+                    {produits.length} article{produits.length > 1 ? 's' : ''}
+                  </p>
+                )}
               </div>
             </div>
 
-            <div className="cascade grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="cascade grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
               {produits.map((p) => (
                 <ProductCardGP key={p.id} produit={p} />
               ))}

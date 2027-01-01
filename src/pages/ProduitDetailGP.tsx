@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import PublicHeaderGP from '@/components/PublicHeaderGP';
 import SiteFooter from '@/components/SiteFooter';
@@ -27,10 +27,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
-import { ChevronLeft, ImageOff, Heart, ShoppingCart, Minus, Plus } from 'lucide-react';
+import { ImageOff, Heart, ShoppingCart, Minus, Plus } from 'lucide-react';
 import { useReferencement } from '@/hooks/useReferencement';
 import { referencementProduit } from '@/lib/referencement-produit';
+import { matiereLisible } from '@/lib/matiere';
 import { photo, LARGEUR } from '@/lib/photo';
+import { apercuDe, envolerVersPanier, NOM_PHOTO_ARTICLE } from '@/lib/envol';
 
 const STOCK_LABELS: Record<string, string> = {
   en_stock: 'En stock',
@@ -47,6 +49,8 @@ export default function ProduitDetailGP() {
   const [produit, setProduit] = useState<Produit | null>(null);
   const [categorie, setCategorie] = useState<CategorieGP | null>(null);
   const [loading, setLoading] = useState(true);
+  const photoPrincipale = useRef<HTMLImageElement>(null);
+  const apercu = apercuDe(produitId);
   const [activePhoto, setActivePhoto] = useState(0);
   const [brokenPhotos, setBrokenPhotos] = useState<Set<string>>(new Set());
   const [quantite, setQuantite] = useState(1);
@@ -176,6 +180,7 @@ export default function ProduitDetailGP() {
       },
       quantite,
     );
+    envolerVersPanier(photoPrincipale.current);
     toast.success('Ajouté à votre panier.');
   };
 
@@ -191,53 +196,68 @@ export default function ProduitDetailGP() {
   return (
     <div className="min-h-screen bg-background">
       <PublicHeaderGP />
-      <main className="entree-page mx-auto max-w-[1600px] px-4 py-8 sm:px-6">
-        <Link
-          to="/boutique"
-          className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          Retour à la boutique
-        </Link>
-
+      <main className="entree-page mx-auto max-w-screen-xl px-4 pb-10 pt-4 sm:px-6 sm:pt-8">
         {loading ? (
-          <div className="cascade grid gap-6 sm:grid-cols-2">
-            <Skeleton className="h-80 w-full" />
-            <div className="space-y-3">
-              <Skeleton className="h-8 w-3/4" />
-              <Skeleton className="h-6 w-1/2" />
-              <Skeleton className="h-24 w-full" />
+          /* La photo touchée dans la grille est déjà chargée : on la montre
+             tout de suite, à sa place définitive, pendant que la fiche se lit
+             en base. C'est elle qui s'envole de la carte jusqu'ici. */
+          <div className="grid gap-6 sm:grid-cols-2 sm:gap-10">
+            {apercu ? (
+              <img
+                src={apercu}
+                alt=""
+                style={{ viewTransitionName: NOM_PHOTO_ARTICLE }}
+                className="aspect-square w-full rounded-xl bg-white object-contain p-3"
+              />
+            ) : (
+              <Skeleton className="aspect-square w-full rounded-xl" />
+            )}
+            <div className="space-y-4">
+              <Skeleton className="h-9 w-4/5" />
+              <Skeleton className="h-10 w-1/3" />
+              <Skeleton className="h-28 w-full" />
             </div>
           </div>
         ) : !produit ? (
           <p className="text-sm text-muted-foreground">Produit introuvable.</p>
         ) : (
           <>
-          <div className="cascade grid gap-8 sm:grid-cols-2">
+          <div className="grid gap-6 sm:grid-cols-2 sm:gap-10">
             {/* `min-w-0` sur les deux colonnes : un élément de grille a
                 `min-width: auto`, donc la colonne se dimensionne sur le mot le
                 plus long de la fiche. Une référence sans espace — et les noms
                 venus du fournisseur en contiennent — faisait défiler la page
                 entière horizontalement. */}
-            <div className="min-w-0">
+            <div className="min-w-0 sm:sticky sm:top-36 sm:self-start">
               {produit.photos?.length > 0 && !brokenPhotos.has(produit.photos[activePhoto]) ? (
                 <>
                   <img
+                    ref={photoPrincipale}
+                    data-photo-article
+                    style={{
+                      viewTransitionName: NOM_PHOTO_ARTICLE,
+                      // La photo déjà connue reste derrière, le temps que la
+                      // grande arrive : aucun passage par le blanc.
+                      backgroundImage:
+                        activePhoto === 0 && apercu ? `url("${apercu}")` : undefined,
+                    }}
                     src={photo(produit.photos[activePhoto], LARGEUR.grande)}
                     alt={produit.nom}
                     onError={() =>
                       setBrokenPhotos((prev) => new Set(prev).add(produit.photos[activePhoto]))
                     }
-                    className="aspect-square w-full rounded-lg border bg-white object-contain p-3"
+                    className="aspect-square w-full rounded-xl bg-white bg-contain bg-center bg-no-repeat object-contain p-3 [background-clip:content-box] [background-origin:content-box]"
                   />
                   {produit.photos.length > 1 && (
-                    <div className="mt-2 flex flex-wrap gap-2">
+                    <div className="rail mt-3 gap-2 p-0.5">
                       {produit.photos.map((url, idx) => (
                         <button
                           key={url}
                           onClick={() => setActivePhoto(idx)}
-                          className={`h-14 w-14 shrink-0 overflow-hidden rounded-md border bg-white ${
-                            idx === activePhoto ? 'border-primary ring-1 ring-primary' : ''
+                          aria-label={`Photo ${idx + 1}`}
+                          aria-pressed={idx === activePhoto}
+                          className={`h-16 w-16 overflow-hidden rounded-md bg-white ${
+                            idx === activePhoto ? 'ring-2 ring-primary' : 'opacity-75 hover:opacity-100'
                           }`}
                         >
                           {/* Vignette de galerie : la photo principale, elle,
@@ -270,13 +290,13 @@ export default function ProduitDetailGP() {
                   {categorie.nom}
                 </Link>
               )}
-              <h1 className="mt-1 break-words text-2xl font-bold text-foreground">{produit.nom}</h1>
-              <p className="mt-2 text-2xl font-semibold text-primary-emphasis">
+              <h1 className="mt-1 break-words text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl">{produit.nom}</h1>
+              <p className="mt-3 font-display text-3xl font-extrabold tabular-nums leading-none text-foreground sm:text-4xl">
                 {prixPourQuantite(paliers, produit.prix_unitaire_fcfa, quantite).toLocaleString(
                   'fr-FR',
                 )}{' '}
                 FCFA
-                <span className="ml-1 text-sm font-normal text-muted-foreground">/ pièce</span>
+                <span className="ml-1 font-sans text-sm font-normal text-muted-foreground">par pièce</span>
               </p>
 
               <div className="mt-3 flex flex-wrap gap-2">
@@ -307,14 +327,14 @@ export default function ProduitDetailGP() {
                   courte et factuelle — matière, emballage, poids — donc elle
                   passe en pastilles plutôt qu'en paragraphe : c'est ce qu'un
                   acheteur cherche du regard avant de lire quoi que ce soit. */}
-              {(produit.matiere || produit.emballage || produit.poids_produit_g) && (
+              {(matiereLisible(produit.matiere) || produit.emballage || produit.poids_produit_g) && (
                 <dl className="mt-4 flex flex-wrap gap-2">
-                  {produit.matiere && (
+                  {matiereLisible(produit.matiere) && (
                     <div className="rounded-md border bg-muted/40 px-2.5 py-1.5">
                       <dt className="text-[0.65rem] uppercase tracking-wide text-muted-foreground">
                         Matière
                       </dt>
-                      <dd className="text-sm text-foreground">{produit.matiere}</dd>
+                      <dd className="text-sm text-foreground">{matiereLisible(produit.matiere)}</dd>
                     </div>
                   )}
                   {produit.emballage && (
@@ -402,16 +422,25 @@ export default function ProduitDetailGP() {
                 </Button>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-3">
+              {/* SOUS LE POUCE, TOUJOURS.
+                  Sur téléphone, il fallait dérouler la description entière pour
+                  atteindre « Acheter ». La barre colle au bas de l'écran tant que
+                  sa vraie place n'est pas atteinte, puis s'y pose. */}
+              <div className="sticky bottom-[calc(var(--hauteur-barre,0px)+env(safe-area-inset-bottom))] z-20 -mx-4 mt-3 grid grid-cols-2 gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
                 <Button
                   variant="outline"
+                  size="lg"
+                  className="h-12 px-3"
                   onClick={handleAddToCart}
                   disabled={produit.stock_disponible === 'rupture' || choixIncomplet}
                 >
                   <ShoppingCart className="mr-2 h-4 w-4" />
-                  Ajouter au panier
+                  Ajouter
+                  <span className="max-sm:sr-only">au panier</span>
                 </Button>
                 <Button
+                  size="lg"
+                  className="h-12 px-3"
                   onClick={handleBuyNow}
                   disabled={produit.stock_disponible === 'rupture' || choixIncomplet}
                 >
