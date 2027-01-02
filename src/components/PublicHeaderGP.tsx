@@ -119,8 +119,8 @@ export default function PublicHeaderGP() {
           )}
           {user ? (
             <Button variant="outline" size="sm" className="text-foreground max-md:hidden" onClick={handleSignOut}>
-              <LogOut className="mr-1.5 h-4 w-4" />
-              <span className="hidden sm:inline">Déconnexion</span>
+              <LogOut className="h-4 w-4" />
+              <span className="sr-only">Déconnexion</span>
             </Button>
           ) : (
             <Button
@@ -136,7 +136,7 @@ export default function PublicHeaderGP() {
           </nav>
         </div>
 
-        <form onSubmit={handleHeaderSearch} className="order-2 flex min-w-0 flex-1 md:order-none md:w-full md:flex-none xl:order-2 xl:flex-1">
+        <form onSubmit={handleHeaderSearch} className="order-2 flex min-w-0 flex-1 md:order-none md:w-full md:flex-none xl:order-2 xl:min-w-44 xl:flex-1">
           <div className="flex w-full items-stretch rounded-md bg-background focus-within:ring-2 focus-within:ring-primary">
             <input
               type="search"

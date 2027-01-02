@@ -533,11 +533,11 @@ export default function Couverture() {
           <div data-revele>
             <ShieldCheck className="h-10 w-10 text-primary-emphasis" aria-hidden />
             <h2 className="mt-4 max-w-xl font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-foreground sm:text-5xl">
-              Le vendeur n’est payé que quand vous avez reçu.
+              Une fois payé, votre prix ne bouge plus.
             </h2>
             <p className="mt-5 max-w-lg text-lg leading-relaxed text-muted-foreground">
-              Votre argent ne lui est versé qu’après votre confirmation de réception. C’est inscrit
-              dans le système, pas seulement dans des conditions générales.
+              Le total, transport compris, s’affiche avant le paiement. Après, le système lui-même
+              refuse de le modifier.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg">

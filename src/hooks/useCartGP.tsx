@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { prixPourQuantite, type PalierPrix } from '@/lib/cout-import';
 import type { ModeAcheminement } from '@/lib/marge-chaine';
+import { supabase, PALIERS_PRIX_PUBLIC_VIEW, PRODUITS_PUBLIC_VIEW } from '@/lib/supabase';
 import { lireListeStockee, ecrireListeStockee } from '@/lib/stockage-local';
 
 export interface CartItemGP {
@@ -92,6 +93,14 @@ interface CartGPContextValue {
   updateQuantite: (cle: string, quantite: number) => void;
   removeItem: (cle: string) => void;
   clearCart: () => void;
+  /**
+   * Relit prix, paliers et disponibilité dans le catalogue.
+   *
+   * Un panier vit des jours dans un téléphone. La base refuse une commande dont
+   * le prix n'est plus celui du catalogue : il faut donc que le client voie le
+   * bon prix AVANT de valider, pas un refus après.
+   */
+  actualiser: () => Promise<{ modifies: string[]; retires: string[] }>;
   totalFcfa: number;
   totalArticles: number;
   totalExpressFcfa: number;
@@ -193,6 +202,52 @@ export function CartGPProvider({ children }: { children: ReactNode }) {
 
   const clearCart = () => setItems([]);
 
+  const actualiser = async () => {
+    const rien = { modifies: [] as string[], retires: [] as string[] };
+    const ids = [...new Set(items.map((i) => i.produit_id))];
+    if (ids.length === 0) return rien;
+    const [catalogue, grilles] = await Promise.all([
+      supabase
+        .from(PRODUITS_PUBLIC_VIEW)
+        .select('id, nom, prix_unitaire_fcfa, quantite_minimum, mode_acheminement')
+        .in('id', ids),
+      supabase
+        .from(PALIERS_PRIX_PUBLIC_VIEW)
+        .select('produit_id, quantite_min, prix_unitaire_fcfa')
+        .in('produit_id', ids),
+    ]);
+    // Une lecture en échec ne vide pas un panier : on garde ce qu'on a.
+    if (catalogue.error || grilles.error || !catalogue.data) return rien;
+
+    const suivants: CartItemGP[] = [];
+    for (const i of items) {
+      const p = catalogue.data.find((x) => x.id === i.produit_id);
+      if (!p) {
+        rien.retires.push(i.nom);
+        continue;
+      }
+      const minimum = Math.max(1, Number(p.quantite_minimum ?? 1));
+      const frais: CartItemGP = {
+        ...i,
+        nom: p.nom,
+        prix_unitaire_fcfa: Number(p.prix_unitaire_fcfa),
+        quantite_minimum: minimum,
+        quantite: Math.max(i.quantite, minimum),
+        mode_acheminement: p.mode_acheminement as ModeAcheminement,
+        paliers: (grilles.data ?? [])
+          .filter((g) => g.produit_id === p.id)
+          .map((g) => ({
+            quantite_min: Number(g.quantite_min),
+            prix_unitaire_fcfa: Number(g.prix_unitaire_fcfa),
+          })),
+      };
+      if (prixLigne(frais) !== prixLigne(i) || frais.quantite !== i.quantite) rien.modifies.push(p.nom);
+      suivants.push(frais);
+    }
+    setItems(suivants);
+    return rien;
+  };
+
   // La séparation se fait ici, une fois, plutôt que dans chaque écran : un
   // écran qui oublierait de la faire mélangerait les deux acheminements sans
   // que rien ne le signale.
@@ -239,6 +294,7 @@ export function CartGPProvider({ children }: { children: ReactNode }) {
         updateQuantite,
         removeItem,
         clearCart,
+        actualiser,
         totalFcfa,
         totalArticles,
         totalExpressFcfa,

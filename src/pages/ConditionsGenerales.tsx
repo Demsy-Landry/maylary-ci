@@ -187,8 +187,8 @@ export default function ConditionsGenerales() {
 
           <Article numero="6" titre="Paiement">
             <p>
-              Les paiements sont acceptés par Mobile Money (Wave, Orange Money, MTN, Moov) et par
-              virement bancaire, sur les coordonnées communiquées au moment de la commande.
+              Les paiements sont acceptés par les moyens affichés au moment de la commande : Mobile
+              Money et virement bancaire, sur les coordonnées qui y sont communiquées.
             </p>
             <p>
               Le Client déclare son règlement depuis son suivi de commande. MayLary Group vérifie

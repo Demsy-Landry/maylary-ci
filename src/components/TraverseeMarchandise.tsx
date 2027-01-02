@@ -63,7 +63,7 @@ const ETAPES: Etape[] = [
     arret: 'Chez vous',
     titre: 'On livre à votre porte',
     texte:
-      'Transit local jusqu’à votre adresse. Vous confirmez la réception, et c’est seulement là que le vendeur est réglé.',
+      'Transit local jusqu’à votre adresse. Vous confirmez la réception depuis votre compte.',
   },
 ];
 const DERNIERE = ETAPES.length - 1;

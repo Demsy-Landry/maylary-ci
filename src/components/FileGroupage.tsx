@@ -21,10 +21,13 @@ import { Ship, Clock, Users } from 'lucide-react';
  */
 export default function FileGroupage({
   nombreArticles,
+  parChoix = false,
   delaiMin = 35,
   delaiMax = 45,
 }: {
   nombreArticles: number;
+  /** Le client a préféré attendre : ne pas lui dire que ses articles sont trop gros. */
+  parChoix?: boolean;
   delaiMin?: number;
   delaiMax?: number;
 }) {
@@ -41,9 +44,10 @@ export default function FileGroupage({
               : `Ces ${nombreArticles} articles partent en groupage maritime`}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Ils sont trop volumineux pour l’express. Nous les rassemblons avec les
-            commandes d’autres clients dans un même conteneur — c’est ce qui rend
-            leur transport abordable.
+            {parChoix
+              ? 'Vous avez choisi d’attendre le bateau.'
+              : 'Le transport express ne les prend pas en charge.'}{' '}
+            Nous les rassemblons avec les commandes d’autres clients dans un même conteneur.
           </p>
 
           <div className="mt-3 grid gap-2 sm:grid-cols-2">

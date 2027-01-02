@@ -137,7 +137,7 @@ export default function MesCommandesGP() {
     <div className="min-h-screen bg-background">
       <PublicHeaderGP />
       <main className="entree-page mx-auto max-w-screen-xl px-4 py-8 sm:px-6">
-        <h1 className="text-2xl font-bold text-foreground">Mes commandes</h1>
+        <h1 className="font-display text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl">Mes commandes</h1>
         <p className="text-sm text-muted-foreground">Suivi de vos achats sur la boutique MayLary Group</p>
 
         {loading ? (
@@ -157,11 +157,11 @@ export default function MesCommandesGP() {
             </Button>
           </div>
         ) : (
-          <div className="mt-6 divide-y rounded-md border">
+          <div className="mt-6 grid gap-3">
             {commandes.map((c) => (
-              <div key={c.id} className="flex items-center justify-between gap-3 p-3">
+              <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4">
                 <div className="min-w-0">
-                  <p className="font-medium text-foreground">{c.reference_publique}</p>
+                  <p className="font-display text-lg font-bold text-foreground">{c.reference_publique}</p>
                   {/*
                     * TANT QUE LE TRANSPORT N'EST PAS CHIFFRÉ, ON N'ANNONCE PAS DE TOTAL.
                     *
@@ -185,7 +185,13 @@ export default function MesCommandesGP() {
                   {c.statut === 'en_attente_paiement' && user && (
                     <DeclarerPaiement commande={c} userId={user.id} onDeclare={loadCommandes} />
                   )}
-                  <Button variant="ghost" size="icon" onClick={() => openDetail(c)}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-11 w-11"
+                    aria-label={`Détail de la commande ${c.reference_publique}`}
+                    onClick={() => openDetail(c)}
+                  >
                     <Eye className="h-4 w-4" />
                   </Button>
                 </div>

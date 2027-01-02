@@ -2,16 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import PublicHeaderGP from '@/components/PublicHeaderGP';
 import SiteFooter from '@/components/SiteFooter';
-import { useCartGP, prixLigne } from '@/hooks/useCartGP';
+import { useCartGP, prixLigne, cleLigne } from '@/hooks/useCartGP';
+import { useActualiserPanier } from '@/hooks/useActualiserPanier';
+import { useCanauxPaiement } from '@/hooks/useCanauxPaiement';
+import ReglerCommande, { IconeCanal } from '@/components/ReglerCommande';
 import { useAuth } from '@/hooks/useAuth';
 import {
   supabase,
-  COMMANDES_GP_TABLE,
-  LIGNES_COMMANDE_GP_TABLE,
-  HISTORIQUE_COMMANDE_GP_TABLE,
-  CANAUX_PAIEMENT_TABLE,
-  MODE_PAIEMENT_LABELS,
-  type CanalPaiement,
   type ModePaiement,
   EDGE_FUNCTIONS_URL,
   type OptionTransport,
@@ -30,21 +27,20 @@ import { useReferencement } from '@/hooks/useReferencement';
 import { PAGES } from '@/lib/referencement-pages';
 import {
   Loader2,
-  Landmark,
-  Smartphone,
   ShoppingCart,
   Truck,
   TriangleAlert,
   Ship,
-  ExternalLink,
-  Copy,
   Check,
+  RotateCw,
+  LogIn,
 } from 'lucide-react';
 
 export default function CommandeGP() {
   useReferencement(PAGES["/boutique/commande"]);
 
-  const { items, totalFcfa, clearCart, prefereGroupage } = useCartGP();
+  const { items, totalFcfa, clearCart, prefereGroupage, itemsGroupage, actualiser } = useCartGP();
+  useActualiserPanier(actualiser);
   /**
    * Remise de groupage : la part fixe de transport que les prix article
    * facturent une fois chacun, alors que le panier ne part qu'en un seul colis.
@@ -63,6 +59,11 @@ export default function CommandeGP() {
     fret_inclus_dans_prix?: boolean;
   } | null>(null);
   const [remiseEnCours, setRemiseEnCours] = useState(false);
+  /** Incrémenté pour redemander le prix au transporteur. */
+  const [essai, setEssai] = useState(0);
+  /* La cotation dépend des articles ET des quantités : compter les lignes ne
+   * suffisait pas, dix pièces s'affichaient au prix du transport d'une. */
+  const signature = items.map((i) => `${i.produit_id}x${i.quantite}`).join('|');
   /**
    * Transporteur retenu par le client.
    *
@@ -71,7 +72,7 @@ export default function CommandeGP() {
    * annoncé ici est celui qui sera encaissé.
    */
   const [transporteurChoisi, setTransporteurChoisi] = useState<string | null>(null);
-  const { user } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
 
   // La remise est cotée dès l'arrivée sur le tunnel, pour que le client la voie
@@ -81,6 +82,8 @@ export default function CommandeGP() {
     let annule = false;
     const coter = async () => {
       setRemiseEnCours(true);
+      setRemiseGroupage(null);
+      setTransporteurChoisi(null);
       try {
         const {
           data: { session },
@@ -109,7 +112,7 @@ export default function CommandeGP() {
           setTransporteurChoisi(eco?.transporteur ?? null);
         }
       } catch {
-        // Sans cotation, le client paie le prix annoncé : aucune surprise.
+        // `remiseGroupage` reste vide : l'écran propose de redemander le prix.
       } finally {
         if (!annule) setRemiseEnCours(false);
       }
@@ -121,7 +124,7 @@ export default function CommandeGP() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // Le choix du client change la cotation : il faut la refaire, sinon
     // l'écran continuerait d'afficher un fret express qu'il ne paiera pas.
-  }, [user, items.length, prefereGroupage]);
+  }, [user, signature, prefereGroupage, essai]);
 
   const remise = remiseGroupage?.remise_fcfa ?? 0;
   const optionsTransport = remiseGroupage?.options ?? [];
@@ -141,6 +144,20 @@ export default function CommandeGP() {
   const panierBloque = remiseGroupage?.expediable === false;
 
   /*
+   * LE TRANSPORT MANQUE, ET IL S'AJOUTE AU PRIX DES ARTICLES.
+   *
+   * Quand le transporteur ne répondait pas, la commande passait quand même,
+   * sans un franc de transport. C'était juste du temps où les prix le
+   * comprenaient ; depuis qu'il est facturé à part, ce serait encaisser un
+   * total incomplet, qu'on s'interdit de corriger après paiement.
+   */
+  const fretManquant =
+    !!user &&
+    !remiseEnCours &&
+    !panierBloque &&
+    (!remiseGroupage || remiseGroupage.motif === 'fournisseur_injoignable');
+
+  /*
    * LA PART DU PANIER QUI PART PAR LA MER
    *
    * Un panier peut mêler les deux acheminements. Le transporteur ne cote que le
@@ -153,6 +170,8 @@ export default function CommandeGP() {
    * partie de sa commande attend un bateau se croit lésé quand elle tarde — et
    * il aurait raison.
    */
+  const partParLaMer = itemsGroupage.length > 0;
+  const totalComplet = !!user && !remiseEnCours && !fretManquant && !panierBloque && !partParLaMer;
   const articlesEnGroupage = remiseGroupage?.articles_en_groupage ?? 0;
 
   /* Le chiffrage en groupage reprend les lignes refusées : leur libellé, la
@@ -175,9 +194,10 @@ export default function CommandeGP() {
   const [adresseLivraison, setAdresseLivraison] = useState('');
   const [villeLivraison, setVilleLivraison] = useState('');
   const [notesClient, setNotesClient] = useState('');
-  const [modePaiement, setModePaiement] = useState<ModePaiement>('mobile_money');
-  const [canaux, setCanaux] = useState<CanalPaiement[]>([]);
-  const [loadingParams, setLoadingParams] = useState(true);
+  const canaux = useCanauxPaiement(!!user);
+  const [canalChoisi, setCanalChoisi] = useState<string | null>(null);
+  const canal = canaux?.find((c) => c.id === canalChoisi) ?? canaux?.[0] ?? null;
+  const modePaiement: ModePaiement = canal?.type_canal === 'virement' ? 'virement' : 'mobile_money';
   const [submitting, setSubmitting] = useState(false);
   const [commandeCreee, setCommandeCreee] = useState<string | null>(null);
   /**
@@ -186,7 +206,6 @@ export default function CommandeGP() {
    * verrait « Payer 0 FCFA ».
    */
   const [montantAPayer, setMontantAPayer] = useState(0);
-  const [montantCopie, setMontantCopie] = useState(false);
   /**
    * La commande qu'on vient de passer attend le prix du transport maritime.
    *
@@ -197,58 +216,23 @@ export default function CommandeGP() {
    */
   const [attendCotationFret, setAttendCotationFret] = useState(false);
 
-  /**
-   * Copie la somme sans espaces ni devise : c'est ce que le champ de la page de
-   * paiement attend. « 124 500 FCFA » collé tel quel y serait refusé.
-   *
-   * `navigator.clipboard` n'existe pas partout — vieux navigateurs, pages non
-   * sécurisées. Le repli passe par un champ temporaire plutôt que d'échouer en
-   * silence sur le téléphone d'un client.
-   */
-  const copierMontant = async (montant: number) => {
-    const brut = String(montant);
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(brut);
-      } else {
-        const champ = document.createElement('textarea');
-        champ.value = brut;
-        champ.setAttribute('readonly', '');
-        champ.style.position = 'fixed';
-        champ.style.opacity = '0';
-        document.body.appendChild(champ);
-        champ.select();
-        document.execCommand('copy');
-        document.body.removeChild(champ);
-      }
-      setMontantCopie(true);
-      setTimeout(() => setMontantCopie(false), 2500);
-    } catch {
-      toast.info(`Montant à saisir : ${brut}`);
-    }
-  };
   const [formError, setFormError] = useState('');
 
+  /* Ce que le compte sait déjà n'a pas à être retapé. On ne remplit que les
+   * champs encore vides : ce que le client a saisi passe toujours avant. */
   useEffect(() => {
-    const load = async () => {
-      setLoadingParams(true);
-      const { data } = await supabase
-        .from(CANAUX_PAIEMENT_TABLE)
-        .select('*')
-        .eq('actif', true)
-        .order('ordre')
-        .order('created_at');
-      setCanaux((data as CanalPaiement[]) ?? []);
-      setLoadingParams(false);
-    };
-    load();
-  }, []);
+    if (!profile) return;
+    setNomDestinataire((v) => v || profile.nom_complet || '');
+    setTelephoneDestinataire((v) => v || profile.telephone || '');
+    setAdresseLivraison((v) => v || profile.adresse_livraison_defaut || '');
+    setVilleLivraison((v) => v || profile.ville || '');
+  }, [profile]);
 
   const handleSubmit = async () => {
     setFormError('');
     if (!user) {
       toast.info('Connectez-vous pour valider votre commande.');
-      navigate('/boutique/compte');
+      navigate('/boutique/compte?retour=/boutique/commande');
       return;
     }
     if (items.length === 0) return;
@@ -256,6 +240,10 @@ export default function CommandeGP() {
       setFormError(
         "Ce panier ne peut pas être expédié en l'état. Retirez l'article signalé et commandez-le séparément.",
       );
+      return;
+    }
+    if (remiseEnCours || fretManquant) {
+      setFormError('Le prix du transport n’est pas encore connu. Patientez ou redemandez-le.');
       return;
     }
     if (!nomDestinataire.trim() || !telephoneDestinataire.trim() || !adresseLivraison.trim() || !villeLivraison.trim()) {
@@ -300,10 +288,16 @@ export default function CommandeGP() {
       // empêcher un client de commander.
     }
 
-    const { data: commande, error: commandeError } = await supabase
-      .from(COMMANDES_GP_TABLE)
-      .insert({
-        user_id: user.id,
+    /*
+     * La base refait le calcul à partir du catalogue et refuse ce qui ne tombe
+     * pas juste. En-tête, lignes et historique passent d'un bloc : il ne peut
+     * plus rester une commande sans article.
+     *
+     * Le mode de transport de chaque ligne n'est pas envoyé : c'est le
+     * catalogue qui le dit, plus le choix du client porté par l'en-tête.
+     */
+    const { data, error } = await supabase.rpc('app_e08c374bc4_passer_commande', {
+      p_commande: {
         montant_total_fcfa: totalAPayer,
         remise_groupage_fcfa: remise,
         fret_facture_articles_fcfa: remiseGroupage?.fret_facture_articles_fcfa ?? null,
@@ -317,93 +311,89 @@ export default function CommandeGP() {
         adresse_livraison: adresseLivraison.trim(),
         ville_livraison: villeLivraison.trim(),
         notes_client: notesClient.trim() || null,
-        // Consigné pour que l'administration comprenne pourquoi une commande
-        // attend un bateau alors que ses articles pouvaient partir tout de
-        // suite : ce n'est pas une contrainte, c'est l'arbitrage du client.
         groupage_choisi_par_le_client: prefereGroupage,
-      })
-      .select('id, reference_publique')
-      .single();
+      },
+      // La déclinaison suit la ligne jusqu'au fournisseur : c'est elle qui dit
+      // quelle taille et quelle couleur préparer.
+      p_lignes: items.map((i) => ({
+        produit_id: i.produit_id,
+        nom_produit: i.nom,
+        quantite: i.quantite,
+        prix_unitaire_fcfa: prixLigne(i),
+        declinaison_id: i.declinaison_id ?? null,
+        declinaison_libelle: i.declinaison_libelle ?? null,
+      })),
+    });
+    const commande = (
+      data as { reference_publique: string; statut: string; montant_total_fcfa: number }[] | null
+    )?.[0];
 
-    if (commandeError || !commande) {
-      setFormError("Impossible d'enregistrer votre commande. Veuillez réessayer.");
+    if (error || !commande) {
+      // P0001 : un refus expliqué par la base, écrit pour être lu par le client.
+      setFormError(
+        error?.code === 'P0001'
+          ? error.message
+          : "Impossible d'enregistrer votre commande. Veuillez réessayer.",
+      );
       setSubmitting(false);
       return;
     }
 
-    // Le coût d'achat n'est pas envoyé d'ici : il ne figure pas dans la vue
-    // publique des produits, et le faire transiter par le navigateur
-    // exposerait nos prix fournisseur. Un déclencheur le fige côté base au
-    // moment de l'insertion.
-    // La déclinaison suit la ligne jusqu'au fournisseur : c'est elle qui dit
-    // quelle taille et quelle couleur préparer. Le libellé est recopié à côté
-    // de l'identifiant, pour que la facture et le bon de préparation restent
-    // lisibles même si l'article change ou disparaît du catalogue ensuite.
-    const lignes = items.map((i) => ({
-      commande_id: commande.id,
-      produit_id: i.produit_id,
-      nom_produit: i.nom,
-      quantite: i.quantite,
-      prix_unitaire_fcfa: prixLigne(i),
-      sous_total: prixLigne(i) * i.quantite,
-      declinaison_id: i.declinaison_id ?? null,
-      declinaison_libelle: i.declinaison_libelle ?? null,
-      /*
-       * COMMENT CETTE LIGNE VOYAGE, FIGÉ MAINTENANT.
-       *
-       * Deux raisons de partir par la mer, et il faut les deux : le
-       * transporteur refuse l'article, ou le client a préféré attendre. La
-       * seconde ne peut qu'ajouter à la première — un article refusé ne
-       * repasse jamais en express.
-       *
-       * On le fige sur la ligne plutôt que de relire l'article plus tard : le
-       * mode d'un article peut changer après la commande, et la transmission
-       * au fournisseur enverrait alors en porte-à-porte ce que le client avait
-       * choisi de faire voyager autrement.
-       */
-      mode_acheminement:
-        i.mode_acheminement === 'groupage' || prefereGroupage ? 'groupage' : 'cj_ddp',
-    }));
-
-    const { error: lignesError } = await supabase.from(LIGNES_COMMANDE_GP_TABLE).insert(lignes);
-    if (lignesError) {
-      toast.error("Votre commande a été créée mais certaines lignes n'ont pas pu être enregistrées.");
-    }
-
-    /*
-     * UNE COMMANDE QUI PART PAR LA MER N'EST PAS PAYABLE TOUT DE SUITE.
-     *
-     * Le fret de groupage ne se cote pas chez le transporteur express : il se
-     * demande à la compagnie maritime, au cas par cas. La base l'a donc basculée en
-     * attente de cotation en voyant passer les lignes — on recopie ici le même
-     * état dans l'historique, au lieu d'y inscrire un paiement qui n'est pas
-     * encore ouvert.
-     */
-    const partParLaMer = lignes.some((l) => l.mode_acheminement === 'groupage');
-
-    await supabase.from(HISTORIQUE_COMMANDE_GP_TABLE).insert({
-      commande_id: commande.id,
-      statut: partParLaMer ? 'en_attente_cotation_fret' : 'en_attente_paiement',
-      commentaire_admin: null,
-    });
-
-    setMontantAPayer(totalAPayer);
-    setAttendCotationFret(partParLaMer);
+    // Le montant et l'état affichés ensuite sont ceux de la base, pas les nôtres.
+    setMontantAPayer(Number(commande.montant_total_fcfa));
+    setAttendCotationFret(commande.statut === 'en_attente_cotation_fret');
     clearCart();
+    // On a validé depuis le bas de la page : la confirmation se lit du haut.
+    window.scrollTo({ top: 0, behavior: 'instant' });
     setSubmitting(false);
     setCommandeCreee(commande.reference_publique);
   };
+
+  /** Les boutons de choix d'un moyen de paiement, à la caisse et après. */
+  const choixCanal = (nom: string) => (
+    <RadioGroup
+      value={canal?.id ?? ''}
+      onValueChange={setCanalChoisi}
+      aria-label={nom}
+      className="grid gap-2.5 sm:grid-cols-2"
+    >
+      {(canaux ?? []).map((c) => (
+        <Label key={c.id} htmlFor={`canal-${c.id}`} className="choix-carte">
+          <IconeCanal canal={c} className="h-5 w-5 shrink-0 text-primary-emphasis" />
+          <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{c.libelle}</span>
+          <RadioGroupItem value={c.id} id={`canal-${c.id}`} />
+        </Label>
+      ))}
+    </RadioGroup>
+  );
 
   if (commandeCreee) {
     return (
       <div className="min-h-screen bg-background">
         <PublicHeaderGP />
-        <main className="entree-page mx-auto max-w-screen-md px-4 py-16 text-center sm:px-6">
-          <div className="rounded-lg border bg-card p-8">
-            <h1 className="text-xl font-bold text-foreground">Commande enregistrée !</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Référence : <span className="font-semibold text-foreground">{commandeCreee}</span>
-            </p>
+        <main className="entree-page mx-auto max-w-xl px-4 py-10 sm:px-6 sm:py-16">
+          <div className="bordereau">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
+                  Commande enregistrée
+                </h1>
+                <p className="mt-2 text-background/80">
+                  Référence{' '}
+                  <span className="font-semibold text-background [overflow-wrap:anywhere]">
+                    {commandeCreee}
+                  </span>
+                </p>
+              </div>
+              <span
+                aria-hidden
+                className="tampon flex h-16 w-16 shrink-0 -rotate-12 items-center justify-center rounded-full border-[3px] border-primary text-primary"
+              >
+                <Check className="h-8 w-8" strokeWidth={3} />
+              </span>
+            </div>
+          </div>
+          <div className="mt-6 rounded-xl bg-card p-5 sm:p-7">
             {/* Ne jamais annoncer « les instructions ci-dessous » sans rien
                 en dessous. Un client invité à payer sans savoir où abandonne,
                 et il a raison. */}
@@ -417,126 +407,42 @@ export default function CommandeGP() {
                * dans cet ordre : sa commande est bien prise, pourquoi le
                * transport manque encore, et qu'il ne paiera qu'une seule fois.
                */
-              <div className="mt-4 rounded-md border border-primary/40 bg-primary/5 p-4 text-left text-sm">
-                <p className="font-medium text-foreground">
-                  Vos articles voyagent par groupage maritime.
+              <div>
+                <p className="font-display text-2xl font-bold text-foreground">
+                  Rien à payer pour l’instant.
                 </p>
                 <p className="mt-2 text-muted-foreground">
-                  Nous consultons maintenant le transporteur pour obtenir le prix exact.
+                  Votre commande voyage par groupage maritime. Nous consultons maintenant le transporteur pour obtenir le prix exact.
                   Vous recevez votre facture complète — articles et transport réunis —
                   dans « Mes commandes »,{' '}
                   <span className="font-medium text-foreground">sous 72 heures</span>.
                 </p>
                 <p className="mt-2 text-muted-foreground">
-                  Vous n'avez rien à régler pour l'instant, et{' '}
-                  <span className="font-medium text-foreground">
-                    vous ne paierez qu'une seule fois
-                  </span>
-                  . Aucun supplément ne vous sera réclamé ensuite.
+                  Vous ne paierez{' '}
+                  <span className="font-medium text-foreground">qu'une seule fois</span>, sur cette
+                  facture.
                 </p>
               </div>
-            ) : canaux.length > 0 ? (
+            ) : canal ? (
               <>
-                <p className="mt-4 text-sm text-foreground">
-                  Réglez sur l'un des comptes ci-dessous, puis rendez-vous dans « Mes commandes » et
-                  déclarez votre paiement avec sa référence ou son reçu. Nous vérifions la réception
-                  avant de préparer votre commande.
+                <h2 className="mb-4 font-display text-2xl font-bold text-foreground">Payer maintenant</h2>
+                {(canaux?.length ?? 0) > 1 && <div className="mb-4">{choixCanal('Moyen de paiement')}</div>}
+                <ReglerCommande canal={canal} montant={montantAPayer} reference={commandeCreee} />
+                <p className="mt-5 text-sm leading-relaxed text-foreground">
+                  Ensuite, ouvrez « Mes commandes » et indiquez la référence et le reçu de votre
+                  paiement. Nous vérifions la réception avant de préparer votre commande. Ces
+                  coordonnées y restent disponibles : vous pouvez payer plus tard.
                 </p>
-                <div className="mt-6 space-y-3 text-left">
-                  {canaux.map((c) => (
-                    <div key={c.id} className="rounded-md border p-4">
-                      <p className="flex items-center gap-2 font-medium text-foreground">
-                        {c.type_canal === 'virement' ? (
-                          <Landmark className="h-4 w-4 shrink-0" />
-                        ) : c.type_canal === 'lien_paiement' ? (
-                          <ExternalLink className="h-4 w-4 shrink-0" />
-                        ) : (
-                          <Smartphone className="h-4 w-4 shrink-0" />
-                        )}
-                        <span className="break-words">{c.libelle}</span>
-                      </p>
-
-                      {/* Un lien se clique, il ne se recopie pas. Afficher son
-                          URL en toutes lettres inviterait à la retaper à la
-                          main, avec les fautes de frappe que cela suppose. */}
-                      {c.type_canal === 'lien_paiement' ? (
-                        <div className="mt-2 space-y-2">
-                          <Button asChild className="w-full">
-                            <a href={c.numero} target="_blank" rel="noreferrer noopener">
-                              Payer {montantAPayer.toLocaleString('fr-FR')} FCFA
-                              <ExternalLink className="ml-2 h-4 w-4" />
-                            </a>
-                          </Button>
-                          {/* Le lien est ouvert : c'est le client qui saisit la
-                              somme. Le rappeler ne suffit pas — sur un téléphone,
-                              retenir six chiffres en basculant d'application est
-                              exactement là où l'on se trompe. Le presse-papier
-                              supprime la saisie. */}
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                              Saisissez exactement{' '}
-                              <span className="font-semibold text-foreground">
-                                {montantAPayer.toLocaleString('fr-FR')} FCFA
-                              </span>{' '}
-                              sur la page de paiement.
-                            </p>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="shrink-0"
-                              onClick={() => copierMontant(montantAPayer)}
-                            >
-                              {montantCopie ? (
-                                <Check className="mr-1.5 h-4 w-4" />
-                              ) : (
-                                <Copy className="mr-1.5 h-4 w-4" />
-                              )}
-                              {montantCopie ? 'Copié' : 'Copier'}
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="mt-1 break-words text-sm text-muted-foreground">
-                          {c.type_canal === 'virement' ? 'IBAN / RIB' : 'Numéro'} : {c.numero}
-                          {c.titulaire && (
-                            <>
-                              <br />
-                              Titulaire : {c.titulaire}
-                            </>
-                          )}
-                        </p>
-                      )}
-
-                      {c.instructions && (
-                        <p className="mt-1 break-words text-xs italic text-muted-foreground">
-                          {c.instructions}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                  {/* La référence est ce qui rapproche un règlement d'une
-                      commande. Un virement a un champ « motif » pour la porter ;
-                      un lien de paiement marchand, pas toujours. La formulation
-                      couvre les deux plutôt que de demander l'impossible à qui
-                      paie par lien. */}
-                  <p className="text-sm text-foreground">
-                    Gardez la référence <span className="font-semibold">{commandeCreee}</span> sous
-                    la main : elle vous sera demandée pour déclarer votre règlement. Si votre moyen
-                    de paiement propose un champ « motif », indiquez-la dedans.
-                  </p>
-                </div>
               </>
             ) : (
-              <div className="mt-4 rounded-md border border-primary/30 bg-primary/5 p-4 text-left">
-                <p className="text-sm text-foreground">
-                  Nos coordonnées de règlement ne sont pas affichables pour le moment. Notre équipe
-                  vous contacte au {telephoneDestinataire || 'numéro indiqué'} pour convenir du
-                  paiement — votre commande est bien enregistrée et rien n'est perdu.
-                </p>
-              </div>
+              <p className="leading-relaxed text-foreground">
+                Nos coordonnées de règlement ne sont pas affichables pour le moment. Notre équipe vous
+                contacte au {telephoneDestinataire || 'numéro indiqué'} pour convenir du paiement. Votre
+                commande est bien enregistrée.
+              </p>
             )}
-            <Button asChild className="mt-6">
-              <Link to="/boutique/mes-commandes">Suivre ma commande</Link>
+            <Button asChild variant="outline" size="lg" className="mt-6 h-12 w-full">
+              <Link to="/boutique/mes-commandes">Ouvrir mes commandes</Link>
             </Button>
           </div>
         </main>
@@ -547,8 +453,10 @@ export default function CommandeGP() {
   return (
     <div className="min-h-screen bg-background">
       <PublicHeaderGP />
-      <main className="mx-auto max-w-screen-xl px-4 py-8 sm:px-6">
-        <h1 className="text-2xl font-bold text-foreground">Valider ma commande</h1>
+      <main className="entree-page mx-auto max-w-screen-xl px-4 py-6 sm:px-6 sm:py-10">
+        <h1 className="font-display text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl">
+          Valider ma commande
+        </h1>
 
         {items.length === 0 ? (
           <div className="mt-8 rounded-md border border-dashed p-10 text-center">
@@ -559,26 +467,44 @@ export default function CommandeGP() {
             </Button>
           </div>
         ) : (
-          <div className="mt-6 grid gap-6 lg:grid-cols-3">
-            <div className="space-y-4 lg:col-span-2">
-              <div className="rounded-md border p-4">
-                <h2 className="mb-3 font-semibold text-foreground">Livraison</h2>
-                <div className="cascade grid gap-3 sm:grid-cols-2">
+          <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-14">
+            <div className="min-w-0 space-y-10">
+              {/* LE DIRE D'ENTRÉE. Le transport ne se cote que pour un compte
+                  connecté : sans cela, l'écran montrait un total sans transport,
+                  et le client ne l'apprenait qu'après avoir tout rempli. */}
+              {!user && !authLoading && (
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-card p-5">
+                  <p className="min-w-0 flex-1 basis-60 text-foreground">
+                    <span className="block font-display text-lg font-bold">Connectez-vous d’abord</span>
+                    Le prix du transport et les moyens de paiement s’affichent ensuite. Votre panier
+                    vous attend.
+                  </p>
+                  <Button asChild size="lg" className="h-12">
+                    <Link to="/boutique/compte?retour=/boutique/commande">
+                      <LogIn className="mr-1.5 h-4 w-4" />
+                      Se connecter
+                    </Link>
+                  </Button>
+                </div>
+              )}
+              <section>
+                <h2 className="mb-4 font-display text-2xl font-bold text-foreground">Où livrer</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="nom-dest">Nom du destinataire *</Label>
-                    <Input id="nom-dest" value={nomDestinataire} onChange={(e) => setNomDestinataire(e.target.value)} />
+                    <Input id="nom-dest" className="h-12 bg-card text-base" autoComplete="name" type="text" value={nomDestinataire} onChange={(e) => setNomDestinataire(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="tel-dest">Téléphone *</Label>
-                    <Input id="tel-dest" value={telephoneDestinataire} onChange={(e) => setTelephoneDestinataire(e.target.value)} />
+                    <Input id="tel-dest" className="h-12 bg-card text-base" autoComplete="tel" type="tel" value={telephoneDestinataire} onChange={(e) => setTelephoneDestinataire(e.target.value)} />
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
                     <Label htmlFor="adresse">Adresse de livraison *</Label>
-                    <Input id="adresse" value={adresseLivraison} onChange={(e) => setAdresseLivraison(e.target.value)} />
+                    <Input id="adresse" className="h-12 bg-card text-base" autoComplete="street-address" type="text" value={adresseLivraison} onChange={(e) => setAdresseLivraison(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="ville">Ville *</Label>
-                    <Input id="ville" value={villeLivraison} onChange={(e) => setVilleLivraison(e.target.value)} />
+                    <Input id="ville" className="h-12 bg-card text-base" autoComplete="address-level2" type="text" value={villeLivraison} onChange={(e) => setVilleLivraison(e.target.value)} />
                   </div>
                 </div>
                 <div className="mt-3 space-y-1.5">
@@ -589,33 +515,33 @@ export default function CommandeGP() {
                     onChange={(e) => setNotesClient(e.target.value)}
                     rows={2}
                     placeholder="ex: point de repère, disponibilité..."
+                    className="bg-card text-base"
                   />
                 </div>
-              </div>
+              </section>
 
               {/* Le transport, avant le paiement : le client voit ce que le
                   fournisseur propose réellement et arbitre lui-même entre prix
                   et délai. Sur un même colis, l'écart va du simple au septuple. */}
               {articlesEnGroupage > 0 && !panierBloque && (
-                <div className="mb-4 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm text-foreground">
+                <div className="rounded-xl bg-card p-5 text-foreground">
                   <p className="font-medium">
                     {articlesEnGroupage === 1
                       ? 'Un article de votre panier voyage par groupage maritime.'
                       : `${articlesEnGroupage} articles de votre panier voyagent par groupage maritime.`}
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Ils partent avec notre prochaine campagne, et leur transport vous sera chiffré
-                    à ce moment-là — nous n’annonçons jamais un fret de groupage avant de l’avoir
-                    vérifié. Le reste de votre commande, s’il y en a, part immédiatement.
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Nous demandons le prix exact au transporteur et vous recevez une facture complète
+                    sous 72 heures. Vous ne payez rien avant, et une seule fois pour toute la
+                    commande.
                   </p>
                 </div>
               )}
 
-              {(remiseEnCours || optionsTransport.length > 0 || panierBloque) && (
-                <div className="rounded-md border p-4">
-                  <h2 className="mb-1 flex items-center gap-2 font-semibold text-foreground">
-                    <Truck className="h-4 w-4 text-primary-emphasis" />
-                    Mode de livraison
+              {(remiseEnCours || optionsTransport.length > 0 || panierBloque || fretManquant) && (
+                <section>
+                  <h2 className="mb-2 font-display text-2xl font-bold text-foreground">
+                    Comment l’envoyer
                   </h2>
 
                   {panierBloque ? (
@@ -674,8 +600,27 @@ export default function CommandeGP() {
                       </p>
                     </div>
                     </>
+                  ) : fretManquant ? (
+                    <div className="rounded-xl bg-card p-5">
+                      <p className="font-semibold text-foreground">
+                        Le transporteur n’a pas encore répondu.
+                      </p>
+                      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                        Sans son prix, nous ne pouvons pas vous donner un total complet : nous
+                        préférons attendre plutôt que de vous faire payer un montant à corriger.
+                        Votre panier est conservé.
+                      </p>
+                      <Button className="mt-4 h-11" onClick={() => setEssai((n) => n + 1)}>
+                        <RotateCw className="mr-1.5 h-4 w-4" />
+                        Redemander le prix
+                      </Button>
+                    </div>
                   ) : remiseEnCours ? (
                     <div className="mt-2 space-y-2">
+                      <p className="mb-3 flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                        <Truck className="h-4 w-4 text-primary-emphasis" aria-hidden />
+                        Nous demandons les tarifs au transporteur…
+                      </p>
                       <Skeleton className="h-14 w-full" />
                       <Skeleton className="h-14 w-full" />
                     </div>
@@ -689,141 +634,143 @@ export default function CommandeGP() {
                       <RadioGroup
                         value={transporteurChoisi ?? ''}
                         onValueChange={setTransporteurChoisi}
+                        aria-label="Transporteur"
+                        className="gap-2.5"
                       >
                         {optionsTransport.map((o) => (
-                          <div
-                            key={o.transporteur}
-                            className="flex items-start gap-2 rounded-md border p-3"
-                          >
-                            <RadioGroupItem
-                              value={o.transporteur}
-                              id={`tr-${o.transporteur}`}
-                              className="mt-0.5"
-                            />
-                            <Label
-                              htmlFor={`tr-${o.transporteur}`}
-                              className="flex flex-1 flex-wrap items-baseline justify-between gap-2 font-normal"
-                            >
-                              <span>
-                                <span className="font-medium text-foreground">{o.transporteur}</span>
-                                {o.delai && (
-                                  <span className="block text-xs text-muted-foreground">
-                                    Livraison estimée sous {o.delai} jours
-                                  </span>
-                                )}
-                              </span>
-                              <span
-                                className={`shrink-0 text-sm font-semibold ${
-                                  o.economique ? 'text-primary-emphasis' : 'text-foreground'
-                                }`}
-                              >
-                                {fretSepare
-                                  ? `${o.prix_fcfa.toLocaleString('fr-FR')} FCFA`
-                                  : o.economique
-                                    ? 'Comprise'
-                                    : `+ ${o.supplement_fcfa.toLocaleString('fr-FR')} FCFA`}
-                              </span>
-                            </Label>
-                          </div>
+                          <Label key={o.transporteur} htmlFor={`tr-${o.transporteur}`} className="choix-carte">
+                            <RadioGroupItem value={o.transporteur} id={`tr-${o.transporteur}`} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-semibold text-foreground">{o.transporteur}</span>
+                              {o.delai && (
+                                <span className="block text-sm font-normal text-muted-foreground">
+                                  Livraison estimée sous {o.delai} jours
+                                </span>
+                              )}
+                            </span>
+                            <span className="shrink-0 font-display text-lg font-bold tabular-nums text-foreground">
+                              {fretSepare
+                                ? `${o.prix_fcfa.toLocaleString('fr-FR')} FCFA`
+                                : o.economique
+                                  ? 'Comprise'
+                                  : `+ ${o.supplement_fcfa.toLocaleString('fr-FR')} FCFA`}
+                            </span>
+                          </Label>
                         ))}
                       </RadioGroup>
                     </>
                   )}
-                </div>
+                </section>
               )}
 
-              <div className="rounded-md border p-4">
-                <h2 className="mb-3 font-semibold text-foreground">Mode de paiement</h2>
-                {loadingParams ? (
-                  <Skeleton className="h-16 w-full" />
-                ) : (
-                  <RadioGroup value={modePaiement} onValueChange={(v) => setModePaiement(v as ModePaiement)}>
-                    <div className="flex items-center space-x-2 rounded-md border p-3">
-                      <RadioGroupItem value="mobile_money" id="mp-mm" />
-                      <Label htmlFor="mp-mm" className="flex items-center gap-2 font-normal">
-                        <Smartphone className="h-4 w-4" /> {MODE_PAIEMENT_LABELS.mobile_money}
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2 rounded-md border p-3">
-                      <RadioGroupItem value="virement" id="mp-vir" />
-                      <Label htmlFor="mp-vir" className="flex items-center gap-2 font-normal">
-                        <Landmark className="h-4 w-4" /> {MODE_PAIEMENT_LABELS.virement}
-                      </Label>
-                    </div>
-                  </RadioGroup>
-                )}
-                {/* Annoncer les comptes disponibles avant de valider, pas après :
-                    un client qui n'a que Wave doit le savoir maintenant. */}
-                {!loadingParams &&
-                  (canaux.length > 0 ? (
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      Comptes disponibles :{' '}
-                      <span className="text-foreground">
-                        {canaux.map((c) => c.libelle).join(', ')}
-                      </span>
-                      . Les coordonnées complètes s'affichent dès votre commande validée.
-                    </p>
-                  ) : (
-                    <p className="mt-3 text-xs text-muted-foreground">
+              {user && (
+                <section>
+                  <h2 className="mb-2 font-display text-2xl font-bold text-foreground">Comment payer</h2>
+                  {canaux === null ? (
+                    <Skeleton className="h-16 w-full" />
+                  ) : canaux.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
                       Nos coordonnées de règlement ne sont pas affichables en ligne pour le moment :
                       notre équipe vous contactera pour convenir du paiement.
                     </p>
-                  ))}
-              </div>
+                  ) : (
+                    <>
+                      <p className="mb-3 text-sm text-muted-foreground">
+                        {partParLaMer
+                          ? 'Vous paierez à réception de la facture complète. Ce choix pourra encore changer.'
+                          : 'Vous payez à l’écran suivant, une fois la commande enregistrée. Ce choix pourra encore changer.'}
+                      </p>
+                      {choixCanal('Moyen de paiement')}
+                    </>
+                  )}
+                </section>
+              )}
             </div>
 
-            <div className="space-y-4 rounded-md border p-4">
-              <div className="divide-y text-sm">
+            <aside className="bordereau lg:sticky lg:top-32 lg:self-start">
+              <h2 className="font-display text-xl font-bold">Votre commande</h2>
+              <div className="mt-3 divide-y divide-background/15 text-sm">
                 {items.map((item) => (
-                  <div key={item.produit_id} className="flex justify-between py-1.5">
-                    <span className="text-foreground">{item.nom} × {item.quantite}</span>
-                    <span className="font-medium text-foreground">
+                  <div key={cleLigne(item)} className="flex justify-between gap-4 py-2.5">
+                    <span className="min-w-0 text-background/90">
+                      {item.nom} × {item.quantite}
+                      {item.declinaison_libelle && (
+                        <span className="block text-xs text-background/75">{item.declinaison_libelle}</span>
+                      )}
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums">
                       {(prixLigne(item) * item.quantite).toLocaleString('fr-FR')} FCFA
                     </span>
                   </div>
                 ))}
-                {(remise > 0 || remiseEnCours) && (
-                  <div className="flex justify-between py-1.5">
-                    <span className="text-foreground">
-                      Groupage de votre commande
-                      <span className="block text-xs text-muted-foreground">
-                        Vos articles partent dans un seul colis : les frais de transport
-                        comptés en double vous sont rendus.
+                {remise > 0 && (
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <span className="text-background/90">
+                      Transport compté en double, rendu
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-primary">
+                      − {remise.toLocaleString('fr-FR')} FCFA
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between gap-4 py-2.5">
+                  <span className="text-background/90">
+                    Transport{optionRetenue ? ` ${optionRetenue.transporteur}` : ''}
+                    {optionRetenue?.delai && (
+                      <span className="block text-xs text-background/75">
+                        Sous {optionRetenue.delai} jours
                       </span>
-                    </span>
-                    <span className="shrink-0 font-medium text-primary-emphasis">
-                      {remiseEnCours ? '…' : `− ${remise.toLocaleString('fr-FR')} FCFA`}
-                    </span>
-                  </div>
-                )}
-                {coutLivraison > 0 && optionRetenue && (
-                  <div className="flex justify-between py-1.5">
-                    <span className="text-foreground">
-                      Livraison {optionRetenue.transporteur}
-                      {optionRetenue.delai && (
-                        <span className="block text-xs text-muted-foreground">
-                          {fretSepare
-                            ? `Colis groupé, livré sous ${optionRetenue.delai} jours.`
-                            : `Sous ${optionRetenue.delai} jours au lieu de la livraison économique.`}
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 font-medium text-foreground">
-                      + {coutLivraison.toLocaleString('fr-FR')} FCFA
-                    </span>
+                    )}
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">
+                    {coutLivraison > 0
+                      ? `${coutLivraison.toLocaleString('fr-FR')} FCFA`
+                      : !user
+                        ? 'après connexion'
+                        : remiseEnCours
+                          ? 'en cours…'
+                          : fretManquant || partParLaMer
+                            ? 'à venir'
+                            : optionRetenue
+                              ? 'compris'
+                              : 'aucun'}
+                  </span>
+                </div>
+                {partParLaMer && coutLivraison > 0 && (
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <span className="text-background/90">Transport maritime</span>
+                    <span className="shrink-0 font-semibold">à venir</span>
                   </div>
                 )}
               </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Total</p>
-                <p className="text-2xl font-bold text-primary-emphasis">
-                  {totalAPayer.toLocaleString('fr-FR')} FCFA
+              <div className="bordereau-decoupe" aria-hidden />
+              {/* Le mot « Total » n'apparaît que lorsque c'en est un. */}
+              <p className="text-sm text-background/80">
+                {totalComplet
+                  ? 'Total à payer'
+                  : partParLaMer
+                    ? 'Sous-total, hors transport maritime'
+                    : 'Sous-total, transport non compris'}
+              </p>
+              <p
+                key={totalAPayer}
+                className="chiffre-change mb-4 font-display text-4xl font-extrabold leading-tight tabular-nums"
+              >
+                {totalAPayer.toLocaleString('fr-FR')} <span className="text-xl">FCFA</span>
+              </p>
+              {formError && (
+                <p role="alert" className="mb-4 rounded-lg bg-background p-3 text-sm font-medium text-destructive">
+                  {formError}
                 </p>
-              </div>
-              {formError && <p className="text-sm text-destructive">{formError}</p>}
-              <Button className="w-full" onClick={handleSubmit} disabled={submitting || panierBloque}>
+              )}
+              <Button
+                size="lg"
+                className="h-12 w-full text-base"
+                onClick={handleSubmit}
+                disabled={submitting || panierBloque || remiseEnCours || fretManquant}
+              >
                 {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Confirmer la commande
+                {user ? 'Confirmer la commande' : 'Se connecter pour continuer'}
               </Button>
               {/* L'acceptation est portée par le bouton lui-même plutôt que par
                   une case à cocher : une case de plus entre le client et le
@@ -831,18 +778,18 @@ export default function CommandeGP() {
                   l'acte de commander est celle qui vaut ici. Le lien reste
                   visible et cliquable avant de valider — c'est ce qui rend les
                   conditions opposables. */}
-              <p className="text-center text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-4 text-xs leading-relaxed text-background/80">
                 En confirmant, vous acceptez les{' '}
                 <Link
                   to="/conditions-generales"
                   target="_blank"
-                  className="font-medium text-primary-emphasis hover:underline"
+                  className="font-medium text-primary underline underline-offset-2"
                 >
                   conditions générales de vente
                 </Link>
-                . Votre paiement est conservé jusqu’à votre confirmation de réception.
+                .
               </p>
-            </div>
+            </aside>
           </div>
         )}
       </main>

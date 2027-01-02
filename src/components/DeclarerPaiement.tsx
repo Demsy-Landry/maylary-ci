@@ -1,12 +1,12 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import {
   supabase,
   EDGE_FUNCTIONS_URL,
-  CANAUX_PAIEMENT_TABLE,
   PREUVES_PAIEMENT_BUCKET,
-  type CanalPaiement,
   type CommandeGPClient,
 } from '@/lib/supabase';
+import ReglerCommande, { IconeCanal } from '@/components/ReglerCommande';
+import { useCanauxPaiement } from '@/hooks/useCanauxPaiement';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,7 +17,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Loader2, CheckCircle2, Paperclip, X } from 'lucide-react';
+import { Loader2, Paperclip, Wallet, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface DeclarerPaiementProps {
@@ -51,29 +51,14 @@ const TYPES_ACCEPTES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', '
  */
 export default function DeclarerPaiement({ commande, userId, onDeclare }: DeclarerPaiementProps) {
   const [ouvert, setOuvert] = useState(false);
-  const [canaux, setCanaux] = useState<CanalPaiement[]>([]);
-  const [canal, setCanal] = useState('');
+  const canaux = useCanauxPaiement(ouvert) ?? [];
+  const [choix, setChoix] = useState<string | null>(null);
+  const canalRetenu = canaux.find((c) => c.id === choix) ?? canaux[0] ?? null;
   const [reference, setReference] = useState('');
   const [montant, setMontant] = useState('');
   const [fichier, setFichier] = useState<File | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
-
-  useEffect(() => {
-    if (!ouvert) return;
-    const load = async () => {
-      const { data } = await supabase
-        .from(CANAUX_PAIEMENT_TABLE)
-        .select('*')
-        .eq('actif', true)
-        .order('ordre')
-        .order('created_at');
-      const liste = (data as CanalPaiement[]) ?? [];
-      setCanaux(liste);
-      if (liste.length > 0) setCanal((prec) => prec || liste[0].libelle);
-    };
-    load();
-  }, [ouvert]);
 
   const choisirFichier = (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
@@ -144,7 +129,7 @@ export default function DeclarerPaiement({ commande, userId, onDeclare }: Declar
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jeton}` },
         body: JSON.stringify({
           commande_id: commande.id,
-          canal: canal || null,
+          canal: canalRetenu?.libelle ?? null,
           reference_transaction: reference.trim(),
           preuve_chemin: chemin,
           montant_declare: Math.round(saisi),
@@ -168,15 +153,15 @@ export default function DeclarerPaiement({ commande, userId, onDeclare }: Declar
 
   return (
     <>
-      <Button size="sm" className="shrink-0" onClick={() => setOuvert(true)}>
-        <CheckCircle2 className="mr-1.5 h-4 w-4" />
-        J'ai payé
+      <Button className="h-11 shrink-0" onClick={() => setOuvert(true)}>
+        <Wallet className="mr-1.5 h-4 w-4" />
+        Payer
       </Button>
 
       <Dialog open={ouvert} onOpenChange={(o) => !envoi && setOuvert(o)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Déclarer mon règlement</DialogTitle>
+            <DialogTitle>Régler ma commande</DialogTitle>
             <DialogDescription>
               Commande {commande.reference_publique} —{' '}
               {commande.montant_total_fcfa.toLocaleString('fr-FR')} FCFA
@@ -184,23 +169,39 @@ export default function DeclarerPaiement({ commande, userId, onDeclare }: Declar
           </DialogHeader>
 
           <div className="space-y-4">
-            {canaux.length > 0 && (
-              <div className="space-y-1.5">
-                <Label htmlFor="canal-paye">Par quel compte avez-vous payé ?</Label>
-                <select
-                  id="canal-paye"
-                  value={canal}
-                  onChange={(e) => setCanal(e.target.value)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                >
-                  {canaux.map((c) => (
-                    <option key={c.id} value={c.libelle}>
-                      {c.libelle}
-                    </option>
-                  ))}
-                </select>
+            {canalRetenu && (
+              <div>
+                {canaux.length > 1 && (
+                  <div role="group" aria-label="Moyen de paiement" className="mb-3 flex flex-wrap gap-2">
+                    {canaux.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        aria-pressed={c.id === canalRetenu.id}
+                        onClick={() => setChoix(c.id)}
+                        className={`flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors ${
+                          c.id === canalRetenu.id
+                            ? 'bg-foreground text-background'
+                            : 'bg-muted text-foreground hover:bg-muted/70'
+                        }`}
+                      >
+                        <IconeCanal canal={c} className="h-4 w-4 shrink-0" />
+                        {c.libelle}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <ReglerCommande
+                  canal={canalRetenu}
+                  montant={commande.montant_total_fcfa}
+                  reference={commande.reference_publique}
+                />
               </div>
             )}
+
+            <h3 className="pt-2 font-display text-lg font-bold text-foreground">
+              Une fois payé, dites-le-nous
+            </h3>
 
             <div className="space-y-1.5">
               <Label htmlFor="montant-regle">Montant réglé (FCFA)</Label>

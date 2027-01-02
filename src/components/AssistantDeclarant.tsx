@@ -122,7 +122,9 @@ export default function AssistantDeclarant() {
     return null;
   }
 
-  const sansBarre = pathname.startsWith('/admin') || pathname.startsWith('/boutique/commande');
+  // À la caisse, rien ne flotte sur un téléphone : le bouton y recouvrait le
+  // prix du transport, au moment exact où le client le compare.
+  const sansBarre = pathname.startsWith('/admin');
 
   const envoyer = async () => {
     const texte = message.trim();
