@@ -83,7 +83,6 @@ export default function CommandeGP() {
     const coter = async () => {
       setRemiseEnCours(true);
       setRemiseGroupage(null);
-      setTransporteurChoisi(null);
       try {
         const {
           data: { session },
@@ -109,7 +108,13 @@ export default function CommandeGP() {
           // La moins chère est présélectionnée : c'est le choix par défaut
           // raisonnable, le client reste libre de payer pour aller plus vite.
           const eco = (json.options as OptionTransport[] | undefined)?.find((o) => o.economique);
-          setTransporteurChoisi(eco?.transporteur ?? null);
+          // Un choix déjà fait survit à une nouvelle cotation : redemander le
+          // prix ne doit pas changer de transporteur dans le dos du client.
+          setTransporteurChoisi((choisi) =>
+            (json.options as OptionTransport[] | undefined)?.some((o) => o.transporteur === choisi)
+              ? choisi
+              : (eco?.transporteur ?? null),
+          );
         }
       } catch {
         // `remiseGroupage` reste vide : l'écran propose de redemander le prix.
@@ -335,6 +340,8 @@ export default function CommandeGP() {
           ? error.message
           : "Impossible d'enregistrer votre commande. Veuillez réessayer.",
       );
+      // Le prix du transport a expiré : on le redemande sans attendre un clic.
+      if (error?.hint === 'recoter') setEssai((n) => n + 1);
       setSubmitting(false);
       return;
     }

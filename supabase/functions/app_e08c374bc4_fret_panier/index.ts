@@ -116,6 +116,8 @@ servirAvecCors(async (req: Request) => {
     const aExpedier: { vid: string; quantite: number; nom: string }[] = [];
     const enGroupage: string[] = [];
     let fretFactureArticles = 0;
+    /** Le colis express, produit par produit : ce que la cotation engage. */
+    const colis = new Map<string, number>();
 
     for (const ligne of corps.lignes) {
       const p = produits?.find((x) => x.id === ligne.produit_id);
@@ -132,6 +134,7 @@ servirAvecCors(async (req: Request) => {
       }
 
       fretFactureArticles += Number(p.cout_fret_fcfa ?? 0) * quantite;
+      colis.set(String(p.id), (colis.get(String(p.id)) ?? 0) + quantite);
       if (p.reference_variante) {
         aExpedier.push({ vid: String(p.reference_variante), quantite, nom: String(p.nom ?? '') });
       }
@@ -293,6 +296,40 @@ servirAvecCors(async (req: Request) => {
         economique: i === 0,
       };
     });
+
+    /*
+     * LA BASE GARDE CE QU'ON VIENT D'ANNONCER.
+     *
+     * À la commande, elle compare le transport reçu du navigateur à cette
+     * ligne, et refuse s'il n'y est pas. L'empreinte doit s'écrire exactement
+     * comme dans `app_e08c374bc4_total_verifie`.
+     *
+     * Si l'enregistrement échoue, on n'annonce aucun prix : la commande serait
+     * refusée ensuite. La caisse propose alors de redemander.
+     */
+    const empreinte = [...colis]
+      .map(([id, quantite]) => `${id}x${quantite}`)
+      .sort()
+      .join('|');
+    const { error: erreurCotation } = await db.from('app_e08c374bc4_cotations_fret').insert({
+      user_id: user.id,
+      empreinte,
+      options: optionsClient,
+      remise_fcfa: remise,
+      fret_facture_articles_fcfa: fretFactureArticles,
+      fret_reel_panier_fcfa: fretReelPanier,
+    });
+    if (erreurCotation) {
+      console.log(JSON.stringify({ requestId, cotation_non_gardee: erreurCotation.message }));
+      return reponse({ error: 'Cotation indisponible, réessayez.' }, 503);
+    }
+    // Les cotations périmées qui n'ont servi à aucune commande ne servent plus.
+    await db
+      .from('app_e08c374bc4_cotations_fret')
+      .delete()
+      .eq('user_id', user.id)
+      .is('commande_id', null)
+      .lt('expire_le', new Date().toISOString());
 
     console.log(
       JSON.stringify({
